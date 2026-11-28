@@ -400,7 +400,7 @@ def test_shared_with_me_lists_only_live_shares_for_recipient(env):
         "alice-data", "alice-data", "Alice A", "readwrite") or s["owner"]
     assert s["sharedAt"].endswith("Z")
     env.alice.delete(f"/api/buckets/alice-data/shares/{a['id']}", headers=H)
-    assert env.bob.get("/api/shared-with-me").json() == {"shares": []}
+    assert env.bob.get("/api/shared-with-me").json() == {"shares": [], "profile": "s3-onprem"}
     erin = env.session("erin")
     assert {x["bucket"] for x in erin.get("/api/shared-with-me").json()["shares"]} == {
         "alice-data", "bob-new"}
@@ -426,7 +426,7 @@ def test_bucket_delete_marks_shares_revoked(env):
                           json={"confirmName": "alice-data"})
     assert r.status_code == 200
     assert env.db.shares.get(v["id"])["revoked_at"] is not None
-    assert env.bob.get("/api/shared-with-me").json() == {"shares": []}
+    assert env.bob.get("/api/shared-with-me").json() == {"shares": [], "profile": "s3-onprem"}
     un = [a for a in share_actions(env) if a["action"] == "bucket.unshare"]
     assert un and un[0]["details"]["reason"] == "bucket_deleted"
 

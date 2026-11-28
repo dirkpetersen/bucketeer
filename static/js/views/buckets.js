@@ -8,6 +8,7 @@ import { deleteBucketDialog, deleteJobBlock } from "../components/bucket-delete.
 import { createBucketDialog } from "../components/create-bucket-dialog.js";
 import { bucketKeysDialog } from "../components/bucket-keys-dialog.js";
 import { isAdvanced, subscribe } from "../advanced.js";
+import { cliLine } from "../components/cli-line.js";
 import { tagsDialog } from "../components/tags-dialog.js";
 import { budgetDialog } from "../components/budget-dialog.js";
 import { bucketQuotaDialog } from "../components/bucket-quota-dialog.js";
@@ -108,6 +109,9 @@ function usageBlock(b, product) {
   return out;
 }
 
+// the on-premises S3 profile (server: S3_PROFILE_NAME), set from the list response
+let onpremProfile = "s3-onprem";
+
 function row(b, onDelete, onToggle, onKeys, onLifecycle, onShare, onPeople, onPolicy, onAcl, onCors, onTags, onLock, onBudget, onRules, onNotify, onUploads, busy, job, onRetry, onQuota, product) {
   const created = b.createdAt ? new Date(b.createdAt) : null;
   const meta = h("div", { class: "bk-meta" });
@@ -156,7 +160,8 @@ function row(b, onDelete, onToggle, onKeys, onLifecycle, onShare, onPeople, onPo
   const active = job && (job.state === "queued" || job.state === "running");
   return h("li", { class: "bk-row", "data-busy": String(!!busy), "data-deleting": String(!!active) },
     h("span", { class: "bk-ic", "aria-hidden": "true" }, icon("bucket")),
-    h("div", { class: "bk-main" }, h("b", { class: "bk-name", text: b.name }), meta, job ? deleteJobBlock(job, onRetry) : null),
+    h("div", { class: "bk-main" }, h("b", { class: "bk-name", text: b.name }), meta, job ? deleteJobBlock(job, onRetry) : null,
+      cliLine(`aws --profile ${onpremProfile} s3 ls s3://${b.name}/`, `Copy the command to list ${b.name}`)),
     usageBlock(b, product),
     h("div", { class: "bk-tail" }, budget, h("div", { class: "bk-acts" }, vsw, peopleBtn, more)));
 }
@@ -202,6 +207,7 @@ function onpremBucketsCard() {
       const res = await listBuckets();
       buckets = res.buckets;
       product = res.product ?? null;
+      onpremProfile = res.profile || onpremProfile;
     } catch (err) {
       if (err.status !== 401) failed(err);
       return;

@@ -563,3 +563,13 @@
 .dbd-data .dbd-count { color: var(--danger); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .dbd-note { display: block; }
 .dbd-fee { color: var(--text); font-weight: 600; }
+
+/* Copyable CLI command under a bucket (own, cloud and shared): the smallest type we use */
+.cli-line { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; margin-top: var(--sp-1); }
+.cli-line code { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-muted);
+  overflow-wrap: anywhere; min-width: 0; user-select: all; }
+.cli-copy { display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-muted); cursor: pointer; }
+.cli-copy:hover { background: var(--surface-2); color: var(--text); }
+.cli-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cli-copy .icon { width: 0.75rem; height: 0.75rem; }

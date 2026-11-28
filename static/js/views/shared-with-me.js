@@ -1,8 +1,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { cloudSharedWithMe, sharedWithMe } from "../api.js";
-import { copyText } from "../clipboard.js";
-import { toast } from "../components/toast.js";
+import { cliLine } from "../components/cli-line.js";
 import { getLocation, subscribe as onLocation } from "../location.js";
 
 // "Shared with you": buckets colleagues shared with the signed-in user. Read-only. Hidden
@@ -30,7 +29,7 @@ export function sharedWithMeCard() {
 
 function onpremSharedCard() {
   const card = h("section", { class: "card panel panel-wide swm", "aria-labelledby": "h-swm", hidden: true });
-  sharedWithMe().then(({ shares }) => {
+  sharedWithMe().then(({ shares, profile }) => {
     if (!shares.length) return;
     card.append(
       h("div", { class: "panel-head" }, h("div", { class: "bk-title" }, h("h2", { id: "h-swm", text: "Shared with you" }),
@@ -38,26 +37,16 @@ function onpremSharedCard() {
       h("p", { class: "panel-note" }, "Buckets colleagues gave you access to. Your own access keys work for them. They do not appear in a plain ",
         h("code", { text: "aws s3 ls" }), "; name the bucket instead."),
       h("ul", { class: "bk-list" }, shares.map((s) => {
-        const cmd = `aws s3 ls s3://${s.address}/`;
-        const copy = copyButton(cmd, `Copy the command to list ${s.bucket}`);
+        const cmd = `aws --profile ${profile} s3 ls s3://${s.address}/`;
         return h("li", { class: "bk-row swm-row" },
           h("span", { class: "bk-ic", "aria-hidden": "true" }, icon("bucket")),
           h("div", { class: "bk-main" }, h("b", { class: "bk-name", text: s.bucket }),
             h("div", { class: "bk-meta" }, `From ${s.owner}`, h("span", { class: "chip" }, ACCESS[s.access] ?? s.access))),
-          h("div", { class: "swm-cmd" }, h("code", { text: cmd }), copy));
+          cliLine(cmd, `Copy the command to list ${s.bucket}`));
       })));
     card.hidden = false;
   }).catch(() => {});
   return card;
-}
-
-function copyButton(cmd, label) {
-  const copy = h("button", { class: "btn btn-sm", type: "button", "aria-label": label }, icon("copy"), h("span", { class: "bk-del-l", text: "Copy command" }));
-  copy.addEventListener("click", async () => {
-    const ok = await copyText(cmd);
-    toast[ok ? "show" : "error"](ok ? "Command copied." : "Could not copy. Select the command and copy it by hand.");
-  });
-  return copy;
 }
 
 function cloudSharedCard() {
@@ -75,7 +64,7 @@ function cloudSharedCard() {
           h("span", { class: "bk-ic", "aria-hidden": "true" }, icon("cloud")),
           h("div", { class: "bk-main" }, h("b", { class: "bk-name", text: s.bucket }),
             h("div", { class: "bk-meta" }, `From ${s.owner}`, h("span", { class: "chip" }, ACCESS[s.access] ?? s.access))),
-          h("div", { class: "swm-cmd" }, h("code", { text: cmd }), copyButton(cmd, `Copy the command to list ${s.bucket}`)));
+          cliLine(cmd, `Copy the command to list ${s.bucket}`));
       })));
     card.hidden = false;
   }).catch(() => {});

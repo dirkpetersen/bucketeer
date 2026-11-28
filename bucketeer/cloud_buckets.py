@@ -339,7 +339,7 @@ async def list_cloud_buckets(request: Request, response: Response, acct: Account
                  r["name"][len(prefix):] if prefix and r["name"].startswith(prefix)
                  else r["name"])
            for r, sz in zip(rows, sizes, strict=True)]
-    return {"buckets": out, "region": cloud.region,
+    return {"buckets": out, "region": cloud.region, "profile": s.cloud_profile_name,
             "currency": cat[0]["currency"] if cat else "USD"}
 
 

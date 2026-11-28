@@ -1,3 +1,4 @@
+import { cliLine } from "../components/cli-line.js";
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { cloudBucketOptions, cloudShares, deleteCloudBucket, listCloudBuckets, listCloudDeleteJobs, retryCloudDeleteJob, setCloudBucketBudget, setCloudBucketQuota } from "../api.js";
@@ -74,6 +75,9 @@ function usageBlock(b) {
   return out;
 }
 
+// the cloud S3 profile (server: CLOUD_PROFILE_NAME), set from the list response
+let cloudProfile = "s3-cloud";
+
 function row(b, acts, busy, job) {
   const meta = h("div", { class: "bk-meta" });
   const created = b.createdAt ? new Date(b.createdAt) : null;
@@ -103,7 +107,8 @@ function row(b, acts, busy, job) {
   return h("li", { class: "bk-row", "data-busy": String(!!busy), "data-deleting": String(deleting) },
     h("span", { class: "bk-ic", "aria-hidden": "true" }, icon("cloud")),
     h("div", { class: "bk-main" }, h("b", { class: "bk-name", text: b.name, title: b.fullName }),
-      h("code", { class: "cbk-full", text: b.fullName }), meta, job ? deleteJobBlock(job, acts.retry) : null),
+      h("code", { class: "cbk-full", text: b.fullName }), meta, job ? deleteJobBlock(job, acts.retry) : null,
+      cliLine(`aws --profile ${cloudProfile} s3 ls s3://${b.fullName}/`, `Copy the command to list ${b.name}`)),
     usageBlock(b),
     h("div", { class: "bk-tail" }, budget, h("div", { class: "bk-acts" }, peopleBtn, more)));
 }
@@ -144,6 +149,7 @@ export function cloudBucketsCard() {
       const res = await listCloudBuckets();
       buckets = res.buckets;
       region = res.region;
+      cloudProfile = res.profile || cloudProfile;
     } catch (err) {
       if (err.status === 401) return;
       body.replaceChildren(h("div", { class: "set-unavail" }, h("p", { text: err.message }),

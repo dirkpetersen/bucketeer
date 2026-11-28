@@ -583,5 +583,5 @@ async def shared_with_me(request: Request, response: Response, acct: Account):
             "sharedAt": r["created_at"],
         })
     out.sort(key=lambda s: (s["bucket"].lower(), s["owner"].lower()))
-    return {"shares": out}
+    return {"shares": out, "profile": request.app.state.settings.s3_profile_name}
 

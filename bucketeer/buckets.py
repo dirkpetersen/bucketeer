@@ -373,7 +373,8 @@ async def list_buckets(request: Request, acct: Account):
             "forecast": forecasts.get(full),
             "nearFull": notices.near_full(b, near),
         })
-    return {"buckets": out, "product": catalog.public(product)}
+    return {"buckets": out, "product": catalog.public(product),
+            "profile": request.app.state.settings.s3_profile_name}
 
 
 def _cloud_reserved_prefix(request: Request) -> str:
