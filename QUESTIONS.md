@@ -35,7 +35,7 @@ Each question has a recommendation. Answering "ok" accepts it.
 - **Recommendation:** leave it; the names carry no credentials, and the setup script now
   takes them as arguments.
 
-**Answer:**
+**Answer:** ok (2026-11-28): the recommendation and the defaults above stand.
 
 ### Q18: Push and deploy while the build loop runs?
 
@@ -74,7 +74,7 @@ Each question has a recommendation. Answering "ok" accepts it.
   - "No backup for 48 hours" is checked by the backup loop and mailed at most once a day.
 - **Recommendation:** keep these.
 
-**Answer:**
+**Answer:** ok (2026-11-28): the recommendation and the defaults above stand.
 
 ### Q21: User notice defaults (near-full buckets, key age)
 
@@ -88,7 +88,7 @@ Each question has a recommendation. Answering "ok" accepts it.
   - The key list GETs record that first sighting: the one exception to "GETs never change state".
 - **Recommendation:** keep these.
 
-**Answer:**
+**Answer:** ok (2026-11-28): the recommendation and the defaults above stand.
 
 ### Q22: My activity defaults
 
@@ -101,7 +101,7 @@ Each question has a recommendation. Answering "ok" accepts it.
   - Rows written about your bucket names by other people (for example a previous owner of a reused name) are never shown.
 - **Recommendation:** keep these.
 
-**Answer:**
+**Answer:** ok (2026-11-28): the recommendation and the defaults above stand.
 
 ### Q23: Cloud sharing defaults
 
@@ -114,7 +114,7 @@ Each question has a recommendation. Answering "ok" accepts it.
   - Cloud "Shared with you" shows only while the person works in Cloud.
 - **Recommendation:** keep these.
 
-**Answer:**
+**Answer:** ok (2026-11-28): the recommendation and the defaults above stand.
 
 ### Q24: Finance defaults (spend per budget number, growth forecast)
 
@@ -127,7 +127,7 @@ Each question has a recommendation. Answering "ok" accepts it.
   - Admins see buckets that will fill within 90 days; users see their own within 60 days.
 - **Recommendation:** keep these.
 
-**Answer:**
+**Answer:** ok (2026-11-28): the recommendation and the defaults above stand.
 
 ## Resolved
 
