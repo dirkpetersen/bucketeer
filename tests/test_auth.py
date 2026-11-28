@@ -86,6 +86,10 @@ class FakeLdap:
                 continue
             if chain and not self.member_of(dn, _unescape(chain.group(1))):
                 continue
+            if "(mail=*)" in flt and not u.get("mail"):
+                continue
+            if "(!(sAMAccountName=*_*))" in flt and "_" in u["sAMAccountName"]:
+                continue
             if all(any(str(u.get(a, "")).lower().startswith(_unescape(v).lower())
                        for a, v, *_ in pairs) for pairs in groups):
                 found.append(LdapEntry(dn, {a: u.get(a, "") for a in attributes}))

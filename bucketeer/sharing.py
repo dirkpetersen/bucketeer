@@ -54,7 +54,7 @@ from . import s3docs
 from .auth import SessionUser, require_user
 from .bucket_keys import _bucket_lock, _bucket_name, _full, _own_bucket
 from .croit import CroitClientError
-from .ldapauth import SEARCH_MIN_CHARS, InvalidCredentials, LdapUnavailable
+from .ldapauth import SEARCH_MIN_CHARS, InvalidCredentials, LdapUnavailable, suggestable
 from .rgw_user import (
     CREATION_FAILED,
     MSG_UNAVAILABLE,
@@ -297,9 +297,10 @@ async def people_search(q: str, request: Request, response: Response, acct: Acco
         raise HTTPException(503, "The directory is temporarily unavailable. "
                                  "Try again shortly.") from None
     me = acct.username.lower()
+    # the LDAP filter already asks for this; checked again for any directory (and the demo)
     return {"people": [{"username": p.username, "displayName": p.display_name,
                         "email": p.email, "isYou": p.username.lower() == me}
-                       for p in people],
+                       for p in people if suggestable(p.username, p.email)],
             "truncated": truncated}
 
 

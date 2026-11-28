@@ -9,7 +9,7 @@ import logging
 
 import pytest
 
-from bucketeer import s3docs, sharing
+from bucketeer import ldapauth, s3docs, sharing
 from bucketeer.rgw_user import READY, RgwAccount
 
 from .test_auth import SECRET_PW, TEAM_GROUP, USERS_GROUP
@@ -617,6 +617,21 @@ def test_search_hides_disabled_and_ineligible_people(named):
     assert names == ["jdoe"]
     assert "jsmart" not in [p["username"] for p in people(named, "jane")["people"]]
     assert "jsmithers" not in [p["username"] for p in people(named, "jane")["people"]]
+
+
+def test_search_skips_people_without_email_or_with_underscore(named):
+    """Owner, 2026-11-28: only accounts with an email address and no `_` in the username."""
+    f = named.fake
+    f.add("jsnomail", groups={USERS_GROUP}, display="Jane Nomail", mail="")
+    f.add("svc_jane", groups={USERS_GROUP}, display="Jane Service", mail="svc@example.org")
+    flt = ldapauth.people_filter(named.settings, "jane")
+    assert "(mail=*)" in flt and "(!(sAMAccountName=*_*))" in flt
+    names = [p["username"] for p in people(named, "jane")["people"]]
+    assert names == ["jsmith"]
+    # the route checks it again, whatever the directory answers
+    assert not ldapauth.suggestable("svc_x", "x@example.org")
+    assert not ldapauth.suggestable("jdoe", "")
+    assert ldapauth.suggestable("jdoe", "john.doe@example.org")
 
 
 def test_search_marks_yourself_and_sorts_by_name(named):

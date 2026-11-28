@@ -55,13 +55,16 @@ def people_filter(s: Settings, text: str) -> str | None:
 
     Every typed word is escaped (a `*` the user types is a literal, never a wildcard) and must
     be the START of the username, first name (givenName), last name (sn), display name or
-    email. Enabled people only, required group (nested) when set."""
+    email. Enabled people only, required group (nested) when set. Only people with an email
+    address and without `_` in the username (owner, 2026-11-28: service and admin accounts
+    usually have one or the other) are suggested (`suggestable`)."""
     words = text.split()[:SEARCH_MAX_WORDS]
     if len("".join(words)) < SEARCH_MIN_CHARS:
         return None
     attrs = dict.fromkeys([s.ldap_username_attribute, "givenName", "sn",
                            s.ldap_display_name_attribute, s.ldap_email_attribute])
-    parts = ["(objectCategory=person)(objectClass=user)", DISABLED_FILTER]
+    parts = ["(objectCategory=person)(objectClass=user)", DISABLED_FILTER,
+             f"({s.ldap_email_attribute}=*)", f"(!({s.ldap_username_attribute}=*_*))"]
     for w in words:
         v = escape_filter_chars(w[:64])
         parts.append("(|" + "".join(f"({a}={v}*)" for a in attrs) + ")")
@@ -69,6 +72,11 @@ def people_filter(s: Settings, text: str) -> str | None:
         parts.append(f"(memberOf:{MATCHING_RULE_IN_CHAIN}:="
                      f"{escape_filter_chars(s.ldap_required_group_dn)})")
     return "(&" + "".join(parts) + ")"
+
+
+def suggestable(username: str, email: str) -> bool:
+    """A person the share dialog may suggest: has an email address, no `_` in the username."""
+    return bool(username and email.strip() and "_" not in username)
 
 
 class InvalidCredentials(Exception):
