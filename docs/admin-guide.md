@@ -119,6 +119,12 @@ are sorted by total, largest first (click a column header to sort differently); 
 without a budget number, or with one that does not match the format, are collected in a
 flagged **No budget number** row at the end, as they leave the Index empty on the sheet.
 
+<figure class="osu-shot" markdown>
+![The By budget number table on the Billing tab](assets/screens/admin-budgets.webp#only-light)
+![The By budget number table on the Billing tab](assets/screens/admin-budgets-dark.webp#only-dark)
+<figcaption>The month's charges per budget number, on premises and in the cloud.</figcaption>
+</figure>
+
 - The chip next to the title says whether the month is **Final**, still running (**To
   date**) or **Not final yet** (the month is over but AWS has not finished its costs).
 - Cloud amounts come from the [AWS billing export](#cloud-billing). Without cloud billing
@@ -222,6 +228,12 @@ cluster and, once cloud is set up, to a bucket with the same name in AWS (see
 the backup is **restore-tested** (default every 30 days, see [Restore test](#restore-test)),
 starts a backup with **Back up now** and lists the last 30 runs. A failed backup emails the
 [alert contacts](#alert-emails).
+
+<figure class="osu-shot" markdown>
+![The Backup tab](assets/screens/admin-backup.webp#only-light)
+![The Backup tab](assets/screens/admin-backup-dark.webp#only-dark)
+<figcaption>The Backup tab: both backup buckets, their object lock, and the last run.</figcaption>
+</figure>
 
 **Turning it on.** Set `BACKUP_BUCKET` in `.env` (with appmotel: `appmo env bucketeer`) and
 restart. While it is empty, backups are off, and the log and the Backup tab suggest a fresh

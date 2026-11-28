@@ -221,6 +221,12 @@ four characters, for example "…AB12"), when, and who did it:
   stopped sharing it. Their name is not shown here; the **Shared with you** list says whose
   bucket it is.
 
+<figure class="osu-shot" markdown>
+![The My activity page](assets/screens/activity.webp#only-light)
+![The My activity page](assets/screens/activity-dark.webp#only-dark)
+<figcaption>My activity: what happened to your account, keys and buckets, newest first.</figcaption>
+</figure>
+
 Failed sign-ins with your username are not listed: anyone can type a username, so they say
 nothing about you (your admins can see them). **Load more** shows older entries. If the
 storage service cannot be reached, a note says that some entries about your buckets may be
