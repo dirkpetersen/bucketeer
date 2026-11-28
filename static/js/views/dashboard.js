@@ -14,8 +14,11 @@ import { sharedWithMeCard } from "./shared-with-me.js";
 
 const THEMES = [["system", "monitor", "Theme: system"], ["light", "sun", "Theme: light"], ["dark", "moon", "Theme: dark"]];
 
+// "Last, First" (a common AD display name) reads as "First Last" for the initials.
 function initials(name) {
-  const parts = name.trim().split(/[\s._@-]+/).filter(Boolean);
+  const [last, ...rest] = name.split(",");
+  const ordered = rest.length ? `${rest.join(" ")} ${last}` : name;
+  const parts = ordered.trim().split(/[\s._@-]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts.at(-1)[0] : "")).toUpperCase();
 }
 function greeting() {
@@ -63,7 +66,7 @@ export function renderDashboard({ me, appName, onLogout, page = "home" }) {
   paintTheme();
 
   const name = me.displayName || me.username;
-  const first = name.split(/\s+/)[0];
+  const first = me.firstName || name.split(/\s+/)[0]; // server: AD givenName, else from the display name
   const menuId = "user-menu";
   const header = h("header", { class: "hdr" },
     h("div", { class: "hdr-in" },

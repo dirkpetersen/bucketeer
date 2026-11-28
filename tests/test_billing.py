@@ -270,7 +270,8 @@ def test_contacts_send_day_and_switch(env):
     assert r.json()["contacts"] == ["Finance@Example.org", "ap@example.org"]
     for bad in ({"contacts": ["nope"]}, {"contacts": ["a@b.c\r\nBcc: x@y.z"]},
                 {"contacts": [f"u{i}@example.org" for i in range(11)]},
-                {"sendDay": 0}, {"sendDay": 29}, {"sendEnabled": "yes"}):
+                {"sendDay": 0}, {"sendDay": 29}, {"sendDay": 30}, {"sendDay": 32},
+                {"sendEnabled": "yes"}):
         assert put(bad).status_code == 422, bad
     # email is off in this environment: sending can't be switched on
     assert bob.get("/api/admin/billing").json()["email"] == {"enabled": False}
@@ -282,6 +283,23 @@ def test_contacts_send_day_and_switch(env):
     assert env.db.settings.get(billing.STATE_KEY)["sendFrom"].startswith("2026-11-20T12:00")
     rep = bob.get("/api/admin/billing").json()["report"]
     assert rep["nextSend"] == "2026-12-05T06:00" and rep["lastMonth"] == "2026-10"
+
+
+def test_last_day_of_the_month(env):
+    """sendDay 31 = the last day of every month (Feb 28/29, Apr 30, ...)."""
+    bob = env.session("bob")
+    r = bob.put("/api/admin/billing/settings", json={"sendDay": billing.LAST_DAY}, headers=H)
+    assert r.status_code == 200 and r.json()["sendDay"] == 31
+    assert billing.send_day_in(2027, 2, 31) == 28 and billing.send_day_in(2028, 2, 31) == 29
+    assert billing.send_day_in(2026, 4, 31) == 30 and billing.send_day_in(2026, 12, 31) == 31
+    assert billing.send_day_in(2027, 2, 5) == 5
+    s = {"sendEnabled": True, "contacts": ["a@example.org"], "sendDay": 31}
+    due = billing.due_month
+    assert due(datetime(2027, 2, 27, 23), s, {}, 3600) is None
+    assert due(datetime(2027, 2, 28, 6), s, {}, 3600) == "2027-01"  # February's last day
+    assert due(datetime(2026, 11, 30, 6), s, {}, 3600) == "2026-10"
+    assert billing.next_send(datetime(2027, 1, 31, 7), s, {"lastSentMonth": "2026-12"}) \
+        == "2027-02-28T06:00"
 
 
 def test_due_month_rules():

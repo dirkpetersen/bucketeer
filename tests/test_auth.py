@@ -216,6 +216,7 @@ def test_login_by_username_any_case(env, login):
     assert r.json() == {
         "username": "alice",
         "displayName": "Alice A",
+        "firstName": "Alice",  # AD givenName
         "email": "alice@example.org",
         "isAdmin": False,
     }
@@ -424,7 +425,8 @@ def test_cookie_flags_and_contents(env):
     assert r.headers["cache-control"] == "no-store"
     token = cookie.split("=", 1)[1].split(";")[0]
     payload = env.sessions._ser.loads(token)
-    assert set(payload) == {"username", "display_name", "email", "is_admin", "issued_at"}
+    assert set(payload) == {"username", "display_name", "email", "is_admin", "issued_at",
+                            "first_name"}
     assert payload["username"] == "bob" and payload["is_admin"] is True
     assert SECRET_PW not in token and SECRET_PW not in json.dumps(payload)
 
@@ -441,8 +443,8 @@ def test_me_returns_session_user_or_401(env):
     r = env.client.get("/api/me")
     assert r.status_code == 200
     assert r.json() == {
-        "username": "bob", "displayName": "Bob B", "email": "bob@example.org", "isAdmin": True,
-        "advancedMode": False, "budgetMissing": True, "docsUrl": "https://dirkpetersen.github.io/bucketeer/",
+        "username": "bob", "displayName": "Bob B", "firstName": "Bob",
+        "email": "bob@example.org", "isAdmin": True, "advancedMode": False, "budgetMissing": True, "docsUrl": "https://dirkpetersen.github.io/bucketeer/",
         "location": "onprem", "locationChoice": None, "defaultLocation": "onprem",
         "cloudAvailable": False,
     }
@@ -805,3 +807,27 @@ def test_throttled_audit_written_again_after_success_resets_the_counter(env):
         assert env.login("bob", "bad").status_code == 401
     assert env.login("bob").status_code == 429  # block 2
     assert len(throttled()) == 2
+
+
+@pytest.mark.parametrize(("given", "display", "want"), [
+    ("Dirk", "Petersen, Dirk", "Dirk"),          # AD's givenName wins
+    ("", "Petersen, Dirk", "Dirk"),              # "Last, First" display name
+    ("", "Petersen, Dirk A.", "Dirk"),
+    ("", "Alice Anderson", "Alice"),             # "First Last"
+    ("", "Petersen,", "Petersen"),               # nothing after the comma
+    ("", "", "jdoe"),                            # no name at all: the username
+])
+def test_first_name_of(given, display, want):
+    from bucketeer.auth import first_name_of
+    assert first_name_of(given, display, "jdoe") == want
+
+
+def test_old_cookie_without_first_name_still_works(env):
+    """Sessions issued before first names were stored stay valid; the name is derived."""
+    env.login("bob")
+    sm = env.app.state.sessions
+    token = sm._ser.dumps({"username": "bob", "display_name": "Brown, Bob",
+                           "email": "bob@example.org", "is_admin": True,
+                           "issued_at": int(sm.clock())})
+    user = sm.read(token)
+    assert user is not None and user.public()["firstName"] == "Bob"

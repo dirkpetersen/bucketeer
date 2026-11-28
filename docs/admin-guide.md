@@ -138,7 +138,7 @@ flagged **No budget number** row at the end, as they leave the Index empty on th
 
 ### Monthly email
 
-Enter one or more **billing contacts** (up to 10 addresses), the **send day** (1-28) and
+Enter one or more **billing contacts** (up to 10 addresses), the **send day** (1-28, or the last day of the month) and
 tick **Email last month's sheet**. On that day at 06:00 server time Bucketeer emails last
 month's sheet to the contacts. If the server was down then, it sends at the next start; it
 never sends the same month twice. A failed send is retried every hour. Switching the email

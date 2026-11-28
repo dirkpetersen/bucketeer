@@ -57,14 +57,31 @@ class SessionUser:
     email: str
     is_admin: bool
     issued_at: int
+    first_name: str = ""
 
     def public(self) -> dict[str, Any]:
         return {
             "username": self.username,
             "displayName": self.display_name,
+            "firstName": first_name_of(self.first_name, self.display_name, self.username),
             "email": self.email,
             "isAdmin": self.is_admin,
         }
+
+
+def first_name_of(given: str, display: str, username: str) -> str:
+    """What the greeting calls a person: AD's givenName; else, for a "Last, First" display
+    name (common in AD), the first word after the comma; else the display name's first
+    word; else the username."""
+    if given.strip():
+        return given.strip()
+    display = display.strip()
+    if "," in display:
+        after = display.split(",", 1)[1].split()
+        if after:
+            return after[0]
+    words = display.replace(",", " ").split()
+    return words[0] if words else username
 
 
 class SessionManager:
@@ -88,6 +105,7 @@ class SessionManager:
                 "display_name": user.display_name,
                 "email": user.email,
                 "is_admin": user.is_admin,
+                "first_name": user.first_name,
                 "issued_at": int(self.clock()),
             }
         )
@@ -108,6 +126,7 @@ class SessionManager:
                 and isinstance(d["email"], str)
                 and isinstance(d["is_admin"], bool)
                 and type(d["issued_at"]) is int
+                and isinstance(d.get("first_name", ""), str)  # absent in older cookies
             )
         except KeyError:
             return None
@@ -117,7 +136,8 @@ class SessionManager:
         if age >= self.max_age or age < -CLOCK_SKEW:  # server-side expiry
             return None
         return SessionUser(
-            d["username"], d["display_name"], d["email"], d["is_admin"], d["issued_at"]
+            d["username"], d["display_name"], d["email"], d["is_admin"], d["issued_at"],
+            d.get("first_name", ""),
         )
 
     def set_cookie(self, response: Response, user: AuthUser) -> None:
@@ -362,7 +382,8 @@ async def login(request: Request, response: Response, db: Annotated[Database, De
         db, user.username, "login.success", {"ip": ip, "admin": user.is_admin, "login_as": actor}
     )
     state.rgw.warm(user)  # best effort in the background: login never depends on croit
-    return SessionUser(user.username, user.display_name, user.email, user.is_admin, 0).public()
+    return SessionUser(user.username, user.display_name, user.email, user.is_admin, 0,
+                       user.first_name).public()
 
 
 @router.post("/logout")

@@ -290,7 +290,10 @@ export function renderBilling() {
 
     const contacts = h("textarea", { class: "input mono-input bl-contacts", id: "bl-contacts", rows: "3", spellcheck: "false", "aria-describedby": "bl-contacts-hint" });
     contacts.value = s.contacts.join("\n");
-    const day = h("select", { class: "input", id: "bl-day" }, Array.from({ length: 28 }, (_, i) => h("option", { value: String(i + 1), selected: i + 1 === s.sendDay, text: String(i + 1) })));
+    // 1-28 exist in every month; 31 means the last day of each month (server: billing.LAST_DAY).
+    const day = h("select", { class: "input", id: "bl-day" },
+      Array.from({ length: 28 }, (_, i) => h("option", { value: String(i + 1), selected: i + 1 === s.sendDay, text: String(i + 1) })),
+      h("option", { value: "31", selected: s.sendDay === 31, text: "Last day of the month" }));
     const on = h("input", { type: "checkbox", id: "bl-on", checked: s.sendEnabled, disabled: !data.email.enabled && !s.sendEnabled });
     const save = h("button", { class: "btn btn-primary", type: "submit", text: "Save" });
     const form = h("form", { class: "bl-form", novalidate: true },
@@ -326,7 +329,7 @@ export function renderBilling() {
 
     return h("section", { class: "card set-card", "aria-labelledby": "bl-x" },
       h("div", { class: "set-head" }, h("h2", { id: "bl-x", text: "Chargeback sheet" }),
-        h("span", { class: "chip", text: s.sendEnabled ? `Emailed on day ${rep.sendDay || s.sendDay}` : "Email off" })),
+        h("span", { class: "chip", text: s.sendEnabled ? ((rep.sendDay || s.sendDay) === 31 ? "Emailed on the last day of the month" : `Emailed on day ${rep.sendDay || s.sendDay}`) : "Email off" })),
       h("p", { class: "set-lead", text: "One row per bucket and month for finance. On-premises buckets are billed on their quota: the month's daily average in TiB, rounded up. A bucket without a quota is billed on its measured size. Buckets without a budget number, or owners without an email address, are listed on the Problems sheet." }),
       rep.cloudBilling ? h("p", { class: "set-hint", text: "Cloud buckets are billed at their real AWS cost from the billing export, in cents (Quantity 1234 = $12.34). Cloud buckets Bucketeer can't place, system costs and S3 costs without a bucket are listed on the Problems sheet with their amounts." }) : null,
       h("div", { class: "bl-month" },

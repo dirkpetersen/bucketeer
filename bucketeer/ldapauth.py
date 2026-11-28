@@ -120,6 +120,7 @@ class AuthUser:
     display_name: str
     email: str
     is_admin: bool
+    first_name: str = ""  # AD givenName (login only); empty when the directory has none
 
 
 @dataclass(frozen=True)
@@ -333,6 +334,7 @@ class AdAuthenticator:
                 display_name=entry.attrs.get(s.ldap_display_name_attribute, "").strip(),
                 email=entry.attrs.get(s.ldap_email_attribute, "").strip(),
                 is_admin=is_admin,
+                first_name=entry.attrs.get("givenName", "").strip(),
             )
             return Resolved(entry.dn, url, user)
         finally:
@@ -349,7 +351,8 @@ class AdAuthenticator:
             s.ldap_email_attribute,
         )
         try:
-            entries = svc.search(s.ldap_base_dn, flt, [uattr, dattr, eattr], size_limit=2)
+            entries = svc.search(s.ldap_base_dn, flt, [uattr, dattr, eattr, "givenName"],
+                                 size_limit=2)
         except SizeLimitExceeded:
             raise InvalidCredentials("ambiguous_match") from None
         if not entries:

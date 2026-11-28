@@ -17,7 +17,8 @@ current month is "to date". The price in force applies to every month shown.
   row; audit `admin.export.billing` (target_type `report`).
 * `PUT /api/admin/billing/settings {pricePerTiBMonth?, currency?, fiscalYearStart?,
   products?: [{id: tier3|archive|cloud, name?, pricePerTiBMonth?, advertised?}], contacts?:
-  [email] (0-10), sendDay? 1-28, sendEnabled?}` -> the settings; audit
+  [email] (0-10), sendDay? 1-28 or 31 (= the last day of each month), sendEnabled?}` ->
+  the settings; audit
   `admin.settings.billing` (target_type `setting`) when changed. `pricePerTiBMonth` IS the
   `tier3` (Tier-3-S3) price. Switching `sendEnabled` on is 409 while email is off and 422
   without a contact; it records `sendFrom` in `billing_report`, so only send moments after it
@@ -356,8 +357,9 @@ async def put_settings(request: Request, body: SettingsBody, admin: Admin, db: D
     if body.contacts is not None:
         after["contacts"] = normalize_contacts(body.contacts)
     if body.sendDay is not None:
-        if not 1 <= body.sendDay <= 28:
-            raise HTTPException(422, "The send day is a day of the month from 1 to 28.")
+        if not (1 <= body.sendDay <= 28 or body.sendDay == LAST_DAY):
+            raise HTTPException(422, "The send day is a day of the month from 1 to 28, or "
+                                     f"{LAST_DAY} for the last day of the month.")
         after["sendDay"] = body.sendDay
     if body.sendEnabled is not None:
         after["sendEnabled"] = body.sendEnabled
@@ -395,9 +397,22 @@ def previous_month(d: date | datetime) -> str:
     return f"{y:04d}-{m:02d}"
 
 
+# sendDay 31 = the last day of every month (28, 29, 30 or 31): days 29-30 don't exist in
+# every month, so only 1-28 and "last" are offered.
+LAST_DAY = 31
+
+
+def send_day_in(year: int, month: int, send_day: int) -> int:
+    """The real day of `month` for a send day (LAST_DAY = that month's last day)."""
+    import calendar
+
+    return min(send_day, calendar.monthrange(year, month)[1])
+
+
 def send_moment(now: datetime, send_day: int) -> datetime:
     """This month's send time (server local, naive)."""
-    return datetime(now.year, now.month, send_day, REPORT_HOUR)
+    return datetime(now.year, now.month, send_day_in(now.year, now.month, send_day),
+                    REPORT_HOUR)
 
 
 def due_month(now: datetime, settings: dict, state: dict, retry_seconds: int) -> str | None:
@@ -432,5 +447,5 @@ def next_send(now: datetime, settings: dict, state: dict) -> str | None:
     moment = send_moment(now, settings["sendDay"])
     if moment <= now:
         y, m = (now.year, now.month + 1) if now.month < 12 else (now.year + 1, 1)
-        moment = datetime(y, m, settings["sendDay"], REPORT_HOUR)
+        moment = datetime(y, m, send_day_in(y, m, settings["sendDay"]), REPORT_HOUR)
     return moment.isoformat(timespec="minutes")
