@@ -206,6 +206,7 @@ What comes back:
 | Buckets | the `bucketeer-*` tags: budget number, creator, creation date. A bucket without them gets no row, as before Bucketeer knew it. |
 | Bucket keys | the key users (`owner+label`) and their `bucketeer-key-<id>` policy statements: same id, owner (from the key user's display name), bucket, access, the public half of the key, suspended or not. |
 | Shares | the `bucketeer-share-*` policy statements whose person still has an S3 account. |
+
 | Cloud buckets | only when cloud is configured: every `<CLOUD_BUCKET_PREFIX>*` bucket in the AWS account except the backup and billing buckets, from its `bucketeer-*` tags read by Bucketeer's AWS admin user: owner, creator, creation date, budget number, quota, and the storage class from the bucket's `bucketeer-class` lifecycle rule (else its product tag). Only the admin user can write tags on cloud buckets, so here the tags are trusted. A bucket without an owner tag gets no row; a missing quota tag becomes the default quota and is listed as a problem. |
 | Cloud shares | only when cloud is configured: the `bucketeer-share-*` statements of those buckets whose IAM user Bucketeer still has on record (its person and S3 account). Others are listed as problems; sharing again repairs them. |
 
@@ -454,6 +455,13 @@ be chosen only while the check passes. Once Cloud is the default, everyone works
 cloud by default, with Advanced mode on or off; people with Advanced mode on get a
 **Cloud | On Premises** switch next to the Advanced toggle and can choose for themselves.
 Changes are recorded in the audit log.
+
+**Cloud only for administrators.** Below the default there is a checkbox, off by default.
+When it is on, only administrators see anything cloud: the Cloud / On Premises switch, the
+cloud buckets, cloud keys, cloud sharing and the cloud side of the setup command. Everyone
+else works On Premises, whatever the default says, and the cloud endpoints refuse them. Use
+it to try cloud with a few people before opening it to everyone. Administrators are
+unaffected, and a change is recorded in the audit log with its before and after values.
 
 **4. People's AWS users and keys.** Each person gets their own IAM user,
 `<CLOUD_USER_PREFIX><username>`, the first time they ask for a cloud key (or tick the cloud

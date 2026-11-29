@@ -165,6 +165,10 @@ When you work in **Cloud**, the bucket card lists your **cloud buckets** at AWS 
 
 Each bucket row has the tasks you need most. Rare ones are in the **More** menu.
 
+Under each bucket's name is the command that lists it, ready to copy with the button next to
+it, for example `aws --profile s3-onprem s3 ls s3://alice-data/`. Buckets shared with you
+under **Shared with you** have the same line. Cloud buckets use the cloud profile.
+
 | Task | Where |
 |---|---|
 | Share a bucket with a colleague (read-only or read-write) | **Share** on the bucket row. They see it under **Shared with you** (cloud buckets while they work in Cloud), and get an email when the portal sends mail. |
@@ -240,7 +244,8 @@ full lifecycle editor. Your choice is remembered.
 
 When your administrator has set up cloud storage, Advanced also shows the **Cloud / On
 Premises** switch next to it. Your choice of location stays when you turn Advanced off. If
-you never chose one, you work where your administrator's default says.
+you never chose one, you work where your administrator's default says. Your administrator
+can also make cloud visible to administrators only; then you see no cloud options at all.
 
 !!! tip "Lost a file?"
     If versioning is on, an older version is usually still there for 30 days. Ask your admin
