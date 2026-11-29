@@ -6,6 +6,10 @@
   connection check when cloud is configured); `PUT {default}` -> the same. `cloud` is
   refused with 422 unless cloud is configured and a fresh check passes. Audited
   `admin.settings.location` (before/after) when changed.
+- **Cloud for administrators only** (`cloudAdminsOnly` in the same setting, default off):
+  when on, only administrators get Cloud (AWS) at all. `cloud_open_to(app, is_admin)` is
+  the one check: for everyone else cloud is not available, so their location is On Premises,
+  the switch and the cloud pages stay hidden, and the cloud endpoints answer 503.
 - **Per user** (`user_profiles.location`, NULL = follow the default): the saved choice
   always applies. Advanced mode only decides whether the switch can be changed, so turning
   Advanced off keeps the location the user had.
@@ -21,7 +25,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from .admin import Admin, Db, _audit
-from .auth import require_admin
+from .auth import current_user, require_admin
 
 LOCATION_KEY = "location"
 LOCATIONS = ("onprem", "cloud")
@@ -39,16 +43,37 @@ def cloud_available(app) -> bool:
     return cloud is not None and cloud.available
 
 
+ADMINS_ONLY = "cloudAdminsOnly"
+
+
+def load_cloud_admins_only(settings_store) -> bool:
+    stored = settings_store.get(LOCATION_KEY, None) or {}
+    return isinstance(stored, dict) and stored.get(ADMINS_ONLY) is True
+
+
+def session_is_admin(request) -> bool:
+    user = current_user(request)
+    return bool(user and user.is_admin)
+
+
+def cloud_open_to(app, is_admin: bool) -> bool:
+    """Cloud is offered to this person: AWS is available and, while cloud is for
+    administrators only, they are an administrator."""
+    if not cloud_available(app):
+        return False
+    return is_admin or not load_cloud_admins_only(app.state.db.settings)
+
+
 def effective_location(choice: str | None, default: str, available: bool) -> str:
     loc = choice if choice in LOCATIONS else default
     return loc if loc != "cloud" or available else "onprem"
 
 
-def view(app, profile: dict) -> dict[str, Any]:
+def view(app, profile: dict, is_admin: bool) -> dict[str, Any]:
     """Location fields for /api/me and /api/profile (sync: one settings read)."""
     db = app.state.db
     default = load_default_location(db.settings)
-    available = cloud_available(app)
+    available = cloud_open_to(app, is_admin)
     return {
         "location": effective_location(profile.get("location"), default, available),
         "locationChoice": profile.get("location"),
@@ -70,6 +95,7 @@ async def _admin_view(request: Request, db, check: dict | None = None) -> dict[s
         check = await cloud.check()
     return {
         "default": await db.run(load_default_location, db.settings),
+        ADMINS_ONLY: await db.run(load_cloud_admins_only, db.settings),
         "configured": cloud is not None,
         "region": s.cloud_region,
         "bucketPrefix": s.cloud_bucket_prefix,
@@ -86,8 +112,11 @@ async def get_location(request: Request, _a: Admin, db: Db):
 async def set_location(request: Request, body: Annotated[dict[str, Any], Body()],
                        admin: Admin, db: Db):
     value = body.get("default")
-    if set(body) != {"default"} or value not in LOCATIONS:
+    if not set(body) <= {"default", ADMINS_ONLY} or "default" not in body \
+            or value not in LOCATIONS:
         raise HTTPException(422, "default must be \"onprem\" or \"cloud\"")
+    if ADMINS_ONLY in body and not isinstance(body[ADMINS_ONLY], bool):
+        raise HTTPException(422, f"{ADMINS_ONLY} must be true or false")
     cloud = request.app.state.cloud
     check = None
     if value == "cloud":
@@ -98,8 +127,13 @@ async def set_location(request: Request, body: Annotated[dict[str, Any], Body()]
         if not check["ok"]:
             raise HTTPException(422, f"The AWS connection check failed: {check['reason']}")
     before = await db.run(load_default_location, db.settings)
-    if value != before:
-        await db.run(db.settings.set, LOCATION_KEY, {"default": value}, admin.username)
+    before_admins = await db.run(load_cloud_admins_only, db.settings)
+    after_admins = body.get(ADMINS_ONLY, before_admins)
+    if value != before or after_admins != before_admins:
+        await db.run(db.settings.set, LOCATION_KEY,
+                     {"default": value, ADMINS_ONLY: after_admins}, admin.username)
         await _audit(db, admin, "admin.settings.location", "setting", LOCATION_KEY,
-                     {"before": before, "after": value})
+                     {"before": before, "after": value,
+                      "cloudAdminsOnlyBefore": before_admins,
+                      "cloudAdminsOnlyAfter": after_admins})
     return await _admin_view(request, db, check)

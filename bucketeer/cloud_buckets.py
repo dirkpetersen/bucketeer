@@ -418,7 +418,7 @@ async def create_cloud_bucket(body: CreateBody, request: Request, response: Resp
     response.headers["Cache-Control"] = "no-store"
     app, db = request.app, request.app.state.db
     profile = await db.run(db.profiles.get, acct.username)
-    if location.view(app, profile)["location"] != "cloud":
+    if location.view(app, profile, user.is_admin)["location"] != "cloud":
         raise HTTPException(409, "Switch to Cloud to create cloud buckets.")
     try:
         prefix = _prefix(cloud, acct.username)

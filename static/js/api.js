@@ -177,8 +177,8 @@ export const getSettings = () => api("/admin/settings");
 export const getLocationSetting = () => api("/admin/settings/location");
 export const getNoticeSettings = () => api("/admin/settings/notices");
 export const saveNoticeSettings = (body) => api("/admin/settings/notices", { method: "PUT", json: body });
-export const saveLocationSetting = (value) =>
-  api("/admin/settings/location", { method: "PUT", json: { default: value } });
+export const saveLocationSetting = (value, cloudAdminsOnly) =>
+  api("/admin/settings/location", { method: "PUT", json: { default: value, cloudAdminsOnly } });
 export const saveNaming = (rules) => api("/admin/settings/naming", { method: "PUT", json: rules });
 export const testNaming = (body) => api("/admin/settings/naming/test", { method: "POST", json: body });
 export const saveBudgetNumber = (rules) => api("/admin/settings/budget-number", { method: "PUT", json: rules });

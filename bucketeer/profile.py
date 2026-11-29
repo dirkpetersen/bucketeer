@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import SessionUser, require_user
 from .budget import BudgetNumberError, budget_example, validate_budget_number
-from .location import LOCATIONS, cloud_available
+from .location import LOCATIONS, cloud_open_to
 from .location import view as location_view
 
 # Owner, 2026-11-21: no new bucket or credential until the user saved a default budget
@@ -57,7 +57,7 @@ class ProfileUpdate(BaseModel):
 async def _view(request: Request, user: SessionUser, profile: dict) -> dict:
     db = request.app.state.db
     return {
-        **await db.run(location_view, request.app, profile),
+        **await db.run(location_view, request.app, profile, user.is_admin),
         "username": user.username,
         "displayName": user.display_name,
         "email": user.email,
@@ -84,7 +84,7 @@ async def put_profile(
     if "location" in sent:  # checked before anything is written
         if body.location is not None and body.location not in LOCATIONS:
             raise HTTPException(422, "location must be \"onprem\", \"cloud\" or null")
-        if body.location == "cloud" and not cloud_available(request.app):
+        if body.location == "cloud" and not cloud_open_to(request.app, user.is_admin):
             raise HTTPException(422, "Cloud storage isn't available right now.")
     profile = await db.run(db.profiles.get, user.username)
     budget, advanced = profile["default_budget_number"], profile["advanced_mode"]

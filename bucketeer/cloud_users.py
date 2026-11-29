@@ -335,8 +335,10 @@ Account = Annotated[RgwAccount, Depends(require_active_rgw_user)]
 
 
 def require_cloud(request: Request) -> CloudAdmin:
+    from .location import cloud_open_to, session_is_admin  # location imports admin
+
     cloud = getattr(request.app.state, "cloud", None)
-    if cloud is None or not cloud.available:
+    if cloud is None or not cloud_open_to(request.app, session_is_admin(request)):
         raise HTTPException(503, "Cloud storage is not available right now.")
     return cloud
 

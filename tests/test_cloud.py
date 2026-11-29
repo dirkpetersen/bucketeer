@@ -204,8 +204,8 @@ def test_location_setting_gating(env):
 def test_location_setting_without_cloud(env):
     r = env.admin.get(L)
     assert r.status_code == 200
-    assert r.json() == {"default": "onprem", "configured": False, "region": "us-west-2",
-                        "bucketPrefix": "bucketeer-", "check": None}
+    assert r.json() == {"default": "onprem", "cloudAdminsOnly": False, "configured": False,
+                        "region": "us-west-2", "bucketPrefix": "bucketeer-", "check": None}
     r = env.admin.put(L, json={"default": "cloud"}, headers=H)
     assert r.status_code == 422 and "not set up" in r.json()["detail"]
     for bad in ({"default": "mars"}, {}, {"default": "onprem", "x": 1}):
@@ -219,7 +219,7 @@ def test_location_setting_to_cloud_and_back(cloud_env):
     assert r.json()["configured"] is True and r.json()["check"]["ok"] is True
     r = env.admin.put(L, json={"default": "cloud"}, headers=H)
     assert r.status_code == 200 and r.json()["default"] == "cloud"
-    assert env.db.settings.get("location") == {"default": "cloud"}
+    assert env.db.settings.get("location") == {"default": "cloud", "cloudAdminsOnly": False}
     # everyone works in Cloud by default now, Advanced or not
     me = env.user.get("/api/me").json()
     assert me["location"] == "cloud" and me["defaultLocation"] == "cloud"
@@ -259,6 +259,33 @@ def test_user_location_needs_cloud(env):
     assert r.status_code == 422 and env.db.profiles.get("alice")["advanced_mode"] is False
     me = env.user.get("/api/me").json()
     assert me["location"] == "onprem" and me["cloudAvailable"] is False
+
+
+def test_cloud_for_administrators_only(cloud_env):
+    """Off by default. When on, everyone else sees On Premises only: no cloud flag, no cloud
+    location, no cloud profile change, and the cloud endpoints refuse them."""
+    env = cloud_env
+    env.admin.get(L)  # a fresh AWS check makes cloud available
+    assert env.user.get("/api/me").json()["cloudAvailable"] is True  # default: open to all
+    r = env.admin.put(L, json={"default": "onprem", "cloudAdminsOnly": True}, headers=H)
+    assert r.status_code == 200 and r.json()["cloudAdminsOnly"] is True
+    me = env.user.get("/api/me").json()
+    assert me["cloudAvailable"] is False and me["location"] == "onprem"
+    assert env.user.get("/api/profile").json()["cloudAvailable"] is False
+    assert env.user.put("/api/profile", json={"location": "cloud"}, headers=H).status_code == 422
+    assert env.user.get("/api/cloud/buckets").status_code == 503
+    assert env.admin.get("/api/me").json()["cloudAvailable"] is True  # admins keep cloud
+    # the default stays what it was; the audit shows the flag change
+    assert env.admin.get(L).json()["default"] == "onprem"
+    (entry,) = env.audit("admin.settings.location")[-1:]
+    assert entry["details"]["cloudAdminsOnlyBefore"] is False
+    assert entry["details"]["cloudAdminsOnlyAfter"] is True
+    # switched off again: everyone sees cloud
+    assert env.admin.put(L, json={"default": "onprem", "cloudAdminsOnly": False},
+                         headers=H).status_code == 200
+    assert env.user.get("/api/me").json()["cloudAvailable"] is True
+    assert env.admin.put(L, json={"default": "onprem", "cloudAdminsOnly": "yes"},
+                         headers=H).status_code == 422
 
 
 def test_user_location_is_kept_when_advanced_is_off(cloud_env):

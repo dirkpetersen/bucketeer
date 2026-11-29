@@ -430,7 +430,7 @@ async def shared_with_me(request: Request, response: Response, acct: Account, cl
     app, db = request.app, request.app.state.db
     settings = app.state.settings
     profile = await db.run(db.profiles.get, acct.username)
-    loc = location.view(app, profile)["location"]
+    loc = location.view(app, profile, location.session_is_admin(request))["location"]
     out: dict[str, Any] = {"shares": [], "profile": settings.cloud_profile_name,
                            "region": cloud.region, "location": loc}
     if loc != "cloud":

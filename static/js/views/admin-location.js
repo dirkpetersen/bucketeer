@@ -41,6 +41,10 @@ export function locationCard() {
     return h("label", { class: "qd-check set-check", for: input.id }, input,
       h("span", {}, h("b", { text: title }), h("small", { text: sub })));
   };
+  const adminsOnly = h("input", { type: "checkbox", id: nid("a") });
+  const adminsRow = h("label", { class: "qd-check set-check", for: adminsOnly.id }, adminsOnly,
+    h("span", {}, h("b", { text: "Cloud only for administrators" }),
+      h("small", { text: "Off by default. When on, only administrators see the Cloud (AWS) options; everyone else works On Premises." })));
   const save = h("button", { class: "btn btn-primary", type: "submit", text: "Save", disabled: true });
   const recheck = h("button", { class: "btn", type: "button" }, icon("refresh"), "Check again");
   const form = h("form", { class: "set-form", novalidate: true },
@@ -48,6 +52,7 @@ export function locationCard() {
       h("legend", { text: "Where people work by default" }),
       option("onprem", NAMES.onprem, "Buckets and keys on the Ceph cluster."),
       option("cloud", NAMES.cloud, "Buckets and keys in the shared AWS account. Also where backups go.")),
+    adminsRow,
     box,
     h("div", { class: "set-actions" }, recheck, save));
   const el = h("section", { class: "card set-card", "aria-labelledby": hid, "data-section": "location" },
@@ -65,12 +70,13 @@ export function locationCard() {
     radios.cloud.disabled = checking || !usable;
     radios.onprem.disabled = checking;
     box.replaceChildren(statusBox(d, checking));
-    save.disabled = checking || picked() === d.default;
+    save.disabled = checking || (picked() === d.default && adminsOnly.checked === !!d.cloudAdminsOnly);
     recheck.disabled = checking || !d.configured;
   };
   const setFrom = (d) => {
     data = d;
     radios[d.default].checked = true;
+    adminsOnly.checked = !!d.cloudAdminsOnly;
     paint();
   };
 
@@ -86,6 +92,7 @@ export function locationCard() {
   }
 
   for (const r of Object.values(radios)) r.addEventListener("change", () => paint());
+  adminsOnly.addEventListener("change", () => paint());
   recheck.addEventListener("click", load);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -102,8 +109,8 @@ export function locationCard() {
     save.disabled = true;
     save.replaceChildren(h("span", { class: "spinner", "aria-hidden": "true" }), "Saving…");
     try {
-      setFrom(await saveLocationSetting(value));
-      toast.show(`Default location: ${NAMES[value]}.`);
+      setFrom(await saveLocationSetting(value, adminsOnly.checked));
+      toast.show(adminsOnly.checked ? `Default location: ${NAMES[value]}. Cloud is for administrators only.` : `Default location: ${NAMES[value]}.`);
     } catch (err) {
       if (err.status !== 401) toast.error(err.message || "Could not save the default location.");
       paint();

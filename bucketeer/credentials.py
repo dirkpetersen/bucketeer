@@ -58,7 +58,12 @@ from .admin import croit_http_error
 from .cloud import CloudError
 from .config import Settings
 from .croit import CroitClient, CroitClientError, CroitError
-from .location import cloud_available, effective_location, load_default_location
+from .location import (
+    cloud_open_to,
+    effective_location,
+    load_default_location,
+    session_is_admin,
+)
 from .profile import require_default_budget
 from .rgw_user import RgwAccount, require_active_rgw_user
 from .setup_script import CloudValues, SetupValues, command, error_script, script
@@ -357,7 +362,8 @@ async def _setup_location(request: Request, username: str) -> str:
     db = request.app.state.db
     profile = await db.run(db.profiles.get, username)
     default = load_default_location(db.settings)
-    return effective_location(profile.get("location"), default, cloud_available(request.app))
+    return effective_location(profile.get("location"), default,
+                              cloud_open_to(request.app, session_is_admin(request)))
 
 
 @router.post("/setup-link", dependencies=[Depends(require_default_budget)])
