@@ -98,5 +98,3 @@ pip install zensical
 zensical serve    # preview
 zensical build    # writes ./site
 ```
-
-<!-- autopull test 2026-11-29: this line only checks that appmotel deploys new commits by itself -->
