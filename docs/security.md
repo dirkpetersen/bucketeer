@@ -21,3 +21,14 @@
   mutating route is not audited.
 - **Offboarding.** It suspends but never deletes, aborts when AD looks wrong, and starts in
   report-only mode.
+- **Cloud (AWS).** Bucketeer's own IAM user manages users and buckets but has an explicit
+  Deny on reading or writing objects. Each person gets their own IAM user with a permissions
+  boundary, and reaches a bucket only through that bucket's policy. A cloud secret is shown
+  once, when it is made, and never stored. Buckets block public access and are encrypted at
+  rest. Admins can limit cloud to administrators.
+- **Backups.** Archives are locked (COMPLIANCE object lock) for their retention, so nobody,
+  Bucketeer included, can change or delete them early. They are not encrypted by Bucketeer
+  and contain `.env`, so the buckets must stay private. The AWS copy is written with a
+  temporary key that is deleted after each run.
+- **Privacy.** My activity shows a person only their own entries, and never the names of
+  administrators or of other people. Emails never contain keys or links that grant access.

@@ -9,6 +9,9 @@
   tags, object lock, notifications, policies, ACLs and presigned URLs. These calls use
   **the logged-in user's own keys**, so RGW enforces ownership and policy. Bucketeer never
   uses an admin S3 identity for a user action.
+- **AWS plane (optional).** Bucketeer's own IAM user creates people's IAM users and cloud
+  buckets and writes their bucket policies and tags. It never touches objects; people use
+  their own IAM keys.
 
 ## Login flow
 
@@ -30,9 +33,10 @@ CSRF check. The user id always comes from the server session, never from the req
 
 ## Data
 
-SQLite holds settings, user id mappings, bucket and key ownership, shares, delete jobs,
-setup tokens, known accounts for offboarding, and an append-only audit log. Secrets are
-never stored in it.
+SQLite holds settings, user id mappings, bucket and key ownership (on premises and cloud),
+shares, delete jobs, setup tokens, known accounts for offboarding, daily bucket sizes for
+billing, quota changes for the weekly limit, key ages, cloud accounts, and an append-only
+audit log. Secrets are never stored in it. It is backed up every night.
 
 ## Background jobs
 
@@ -43,6 +47,13 @@ never stored in it.
 - Key clean-up: unfinished bucket-key creations are rolled back at startup.
 - Share invitation email: sent after the share answer, so a slow mail server never delays
   it.
+- Backup: every night to the cluster and, with cloud, to AWS; a restore test every 30
+  days; alert emails when it fails or no backup succeeded for 48 hours.
+- Billing: bucket sizes every hour, and the monthly chargeback sheet emailed on the send
+  day.
+- Notices: a daily pass emails owners of nearly full buckets and of old access keys.
+- Cloud: an AWS connection check every hour, and a daily over-quota check of cloud
+  buckets.
 
 ## Mocks
 

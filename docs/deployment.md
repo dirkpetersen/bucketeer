@@ -15,7 +15,7 @@ platform of systemd user services behind a Traefik HTTPS proxy.
 ```bash
 appmo env bucketeer       # edit the live .env
 appmo restart bucketeer
-appmo update bucketeer    # pull and redeploy
+appmo update bucketeer    # pull and redeploy now (autopull does this every 2 minutes)
 appmo status bucketeer
 appmo logs bucketeer
 ```
@@ -38,8 +38,10 @@ to start) or **Default** (the file matches the code default).
 | Sessions | `SESSION_SECRET`, `SESSION_MAX_AGE`, `SESSION_COOKIE_SECURE` |
 | Active Directory | `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD`, `LDAP_USER_FILTER`, `LDAP_REQUIRED_GROUP_DN`, `LDAP_ADMIN_GROUP_DN`, `ADMIN_USERS`, `LDAP_CA_CERT_FILE`, `LDAP_CA_SHA256`, `LDAP_TLS_VERIFY` |
 | Admin backend | `RGW_ADMIN_URL`, `RGW_ADMIN_ACCESS_KEY`, `RGW_ADMIN_SECRET_KEY` |
-| S3 | `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ADDRESSING_STYLE`, `S3_TENANT`, `S3_CA_CERT_FILE`, `S3_TLS_VERIFY` |
+| S3 | `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ADDRESSING_STYLE`, `S3_TENANT`, `S3_CA_CERT_FILE`, `S3_TLS_VERIFY`, `S3_PROFILE_NAME` (the AWS profile name users get, default `s3-onprem`) |
 | Email | `SMTP_FROM` (turns email on), `APP_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD` |
+| Backups | `BACKUP_BUCKET` (empty = off; with cloud it must be `<CLOUD_BUCKET_PREFIX>backup-<12 hex>`, the same name on premises and in AWS) |
+| Cloud (AWS) | `CLOUD_REGION`, `CLOUD_BUCKET_PREFIX`, `CLOUD_USER_PREFIX`, `CLOUD_ADMIN_ACCESS_KEY`, `CLOUD_ADMIN_SECRET_KEY` (from `tools/aws-setup`), `CLOUD_PROFILE_NAME` (default `s3-cloud`), `CLOUD_BILLING_BUCKET` (the AWS cost export) |
 
 !!! note "Virtual-host addressing is the default"
     `S3_ADDRESSING_STYLE=virtual` puts the bucket name in front of the host
@@ -85,6 +87,21 @@ Email is on only when `SMTP_FROM` is set, and then `APP_URL` is required. With `
 empty, the app delivers directly to the recipient domain's mail server (MX lookup). With
 `SMTP_HOST` set, it uses that relay. A relay that allows by sender address needs the
 server's address allowed by its administrators.
+
+## Backups
+
+With `BACKUP_BUCKET` set, the app backs up its database and `.env` every night (03:00 by
+default) to an object-locked bucket it creates itself, and with cloud configured also to the
+AWS bucket of the same name. It tests a restore every 30 days and emails the alert contacts
+when something fails. Time, retention and the restore test are set on the admin **Backup**
+tab. Restore with `python3 app.py --restore-backup latest` while the app is stopped. See
+[Admin guide, Backup](admin-guide.md#backup).
+
+## Cloud (AWS)
+
+Cloud is optional. An AWS administrator runs `tools/aws-setup` once; it creates the policies,
+Bucketeer's own IAM user and, with `--billing-export`, the cost export, and prints the
+`CLOUD_*` lines for `.env`. See [Admin guide, Cloud](admin-guide.md#cloud).
 
 ## Cluster preparation
 

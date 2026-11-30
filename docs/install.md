@@ -122,8 +122,12 @@ S3_ENDPOINT_URL=https://s3.example.edu
 
 Optional, but useful from day one:
 
-- `SMTP_FROM` and `APP_URL`: send an email invitation when someone shares a bucket
-  ([Deployment, Email](deployment.md#email)).
+- `SMTP_FROM` and `APP_URL`: email for share invitations, notices, the monthly billing
+  sheet and admin alerts ([Deployment, Email](deployment.md#email)).
+- `BACKUP_BUCKET`: turns on the nightly backup of the database and `.env` to an
+  object-locked bucket ([Admin guide, Backup](admin-guide.md#backup)).
+- The `CLOUD_*` settings: cloud (AWS) storage, made with `tools/aws-setup`
+  ([Admin guide, Cloud](admin-guide.md#cloud)).
 - `S3_ADDRESSING_STYLE=path` if your S3 endpoint has no wildcard DNS.
 
 ## Step 5. Start and check
@@ -156,8 +160,13 @@ curl -s https://bucketeer.example.edu/health    # {"status":"ok"}
     - **Placements**: the placement ids users may pick. Check them on the cluster with
       `radosgw-admin zonegroup placement list`.
     - **Bucket naming** and the **budget number format** (with an example).
-    - **Default quota** for new users (1 TiB if you change nothing).
-4. Open **Admin, Billing**: the price per TiB per month and the fiscal year start.
+    - **Bucket quotas**: the default quota of a new bucket (1 TiB) and how much quota one
+      person may add per week (100 TiB).
+    - **Alert emails**: who hears about failed backups and offboarding runs.
+    - **Default location** (with cloud): On Premises or Cloud, and whether cloud is for
+      administrators only.
+4. Open **Admin, Billing**: the product prices, currency and fiscal year start, and the
+   billing contacts who get the monthly chargeback sheet.
 5. **Admin, Offboarding** starts in report-only mode. Switch to enforce when the reports
    look right.
 
@@ -167,6 +176,9 @@ your users to the [user guide](user-guide.md) and the [S3 clients](s3-clients.md
 ## Step 7. Keep it up to date
 
 === "With appmotel"
+
+    appmotel checks GitHub about every 2 minutes and deploys new commits by itself
+    (autopull), taking a backup of the app first. To deploy at once:
 
     ```bash
     appmo update bucketeer

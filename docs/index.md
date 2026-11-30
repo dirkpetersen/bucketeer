@@ -9,7 +9,8 @@ description: Self-service S3 storage on Ceph, with AD login.
 # Bucketeer
 
 Log in with your university account, connect your computer with one command, and manage
-your own S3 buckets: create, share, version, and clean up, without a ticket.
+your own S3 buckets on the cluster or, where offered, in AWS: create, share, version, set
+quotas and clean up, without a ticket.
 </div>
 
 <div class="osu-cards" markdown>
@@ -32,7 +33,7 @@ Log in, save your budget number, set up your computer, create a bucket.
 
 ### [Admin guide](admin-guide.md)
 
-Users, quotas, offboarding, and the monthly billing per user and bucket.
+Users, quotas, offboarding, billing and chargeback, backups, and cloud (AWS) storage.
 </div>
 <div class="osu-card gold" markdown>
 <span class="osu-tag">Operators</span>
