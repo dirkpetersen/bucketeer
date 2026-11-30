@@ -40,7 +40,7 @@ Users, quotas, offboarding, billing and chargeback, backups, and cloud (AWS) sto
 
 ### [Install](install.md)
 
-From an empty server to the first login in seven steps, on appmotel or on its own.
+From an empty server to the first login in seven steps, on [appmotel](https://dirkpetersen.github.io/appmotel/) or on its own.
 </div>
 </div>
 
