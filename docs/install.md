@@ -34,7 +34,7 @@ password `demo`.
 | Ceph | RGW on Reef or later, with shell access to run `radosgw-admin` once |
 | S3 endpoint | The public S3 address, for example `https://s3.example.edu`. For virtual-host addressing (the default) also a wildcard DNS record `*.s3.example.edu` and a wildcard TLS certificate |
 | Active Directory | LDAPS (port 636), a service account that can search users, and an AD group for the people who may use Bucketeer |
-| Server | Linux with Python 3.12 or later, and a DNS name for Bucketeer with HTTPS. [appmotel](https://github.com/dirkpetersen/appmotel) gives you HTTPS, systemd and updates |
+| Server | Linux with Python 3.12 or later, and a DNS name for Bucketeer with HTTPS. [appmotel](https://dirkpetersen.github.io/appmotel/) gives you HTTPS, systemd and updates |
 
 ## Step 1. Create the Ceph service user
 

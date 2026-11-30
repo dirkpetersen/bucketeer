@@ -1,6 +1,6 @@
 # Deployment
 
-Bucketeer deploys unchanged on [appmotel](https://github.com/dirkpetersen/appmotel), a small
+Bucketeer deploys unchanged on [appmotel](https://dirkpetersen.github.io/appmotel/), a small
 platform of systemd user services behind a Traefik HTTPS proxy.
 
 ## What appmotel needs
