@@ -83,7 +83,7 @@ Each question has a recommendation. Answering "ok" accepts it.
 - **Default being built:**
   - The pass runs at 07:00 server time; a failed pass is retried after an hour.
   - Near-full means 90 % of the quota, mailed at most weekly per bucket; suspended owners get no email.
-  - Keys older than 180 days get a reminder at most monthly per key: one email per person, separately for on-premises and cloud keys.
+  - Keys older than 180 days get a reminder at most monthly per key: one email per person, separately for on-premises and cloud keys. (Changed by the owner on 2026-11-30: the default is 365 days, and a disabled AD account loses access at once, also in report-only mode.)
   - On-premises keys made before this change count from the first time Bucketeer sees them ("at least N days").
   - The key list GETs record that first sighting: the one exception to "GETs never change state".
 - **Recommendation:** keep these.

@@ -2,7 +2,7 @@
 and remind people of old access keys.
 
 Settings key `notices` `{nearFullPercent: 50..100 (default 90), maxKeyAgeDays: 0..3650
-(default 180, 0 = no key reminders)}`, admin only:
+(default 365, 0 = no key reminders)}`, admin only:
 - `GET /api/admin/settings/notices` -> `{nearFullPercent, maxKeyAgeDays, defaults, limits:
   {field: [lo, hi]}, email: {enabled}, schedule: {time, lastRun: {at, counts, errors}|null,
   nextRun}}` (`nextRun` server local time `YYYY-MM-DDTHH:MM`).
@@ -71,7 +71,7 @@ log = logging.getLogger("bucketeer.notices")
 
 KEY = "notices"
 STATE_KEY = "notices_state"
-DEFAULTS = {"nearFullPercent": 90, "maxKeyAgeDays": 180}
+DEFAULTS = {"nearFullPercent": 90, "maxKeyAgeDays": 365}
 LIMITS = {"nearFullPercent": (50, 100), "maxKeyAgeDays": (0, 3650)}
 MESSAGES = {
     "nearFullPercent": "Enter a whole number from 50 to 100 (percent of the bucket quota).",

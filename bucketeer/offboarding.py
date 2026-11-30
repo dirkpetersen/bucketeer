@@ -21,9 +21,14 @@ deletes anything and only suspends.
   (`counts.thresholds`) and quoted in the abort reason.
 * **Modes** (`settings` key `offboarding` `{mode: report|enforce, time: "HH:MM", maxPercent,
   minPeopleForPercent, maxPeople}`; stored settings lacking the thresholds use the defaults),
-  default report, 03:00 server local time): report records who WOULD be suspended; enforce
-  suspends the user in croit and their live bucket keys (`suspended_by = 'offboarding'`), flags the
-  known-account row, invalidates the resolver cache and audits per user.
+  default report, 03:00 server local time): report records who WOULD be suspended, except
+  that a person whose every AD name is DISABLED is suspended in either mode (owner,
+  2026-11-30: their keys stop working at once); enforce also suspends people who left the group
+  or are not found. Between the daily runs `check_disabled` (every `DISABLED_CHECK_SECONDS`,
+  15 min, from `schedule_loop`) looks for disabled accounts and starts a run only when there is
+  one (trigger `schedule`, actor `system`). A suspension takes the user in croit and their
+  live bucket keys (`suspended_by = 'offboarding'`), flags the known-account row, invalidates
+  the resolver cache and audits per user.
 * **Coming back**: `OffboardingService.on_login` (called from the post-login warm-up) unsuspends a
   person whose row is flagged, and only the keys with `suspended_by = 'offboarding'`. Any admin
   suspend/unsuspend clears the flag first (`admin._set_suspended`), so an admin's decision is
@@ -87,6 +92,8 @@ DEFAULT_SETTINGS = {"mode": "report", "time": "03:00", "maxPercent": 10,
 LIMITS = {"maxPercent": (1, 100), "minPeopleForPercent": (1, 1000), "maxPeople": (1, 100000)}
 THRESHOLD_KEYS = tuple(LIMITS)
 MODES = ("report", "enforce")
+# Between the daily runs, a disabled AD account is noticed (and switched off) within this time.
+DISABLED_CHECK_SECONDS = 900
 _TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)\Z")
 TICK = 60.0  # the scheduler re-reads the settings at least this often
 
@@ -166,6 +173,7 @@ class OffboardingService:
         self._floor = datetime.min  # a settings change: no run is due before this
         self._tasks: set[asyncio.Task] = set()
         self._last: asyncio.Task | None = None
+        self._last_quick: datetime | None = None  # the last disabled-account check
 
     # state shortcuts
     @property
@@ -331,19 +339,19 @@ class OffboardingService:
                                             f"{' and '.join(what)} still live"})
         counts["keysPending"] = len(pending)
 
-        candidates: list[tuple[str, dict, str]] = []
+        candidates: list[tuple[str, dict, str, bool]] = []  # uid, person, reason, all disabled
         for uid, p in sorted(todo.items()):
             st = [statuses.get(n) for n in p["names"]]
             if any(s is None for s in st):
                 raise LdapUnavailable("directory answer incomplete")
             if all(s != "ok" for s in st):  # every AD name of this account has left
-                candidates.append((uid, p, st[0]))
+                candidates.append((uid, p, st[0], all(s == "disabled" for s in st)))
         counts["candidates"] = len(candidates)
 
         results: list[dict[str, Any]] = [
             {"uid": uid, "adUsernames": p["names"], "reason": why,
              "action": "would_suspend", "keys": []}
-            for uid, p, why in candidates
+            for uid, p, why, _disabled in candidates
         ]
         if should_abort(len(candidates), len(people), th):
             what = (f"{len(candidates)} of {len(people)} known people would be suspended "
@@ -352,11 +360,20 @@ class OffboardingService:
                 r["action"] = "not_suspended"
             return "aborted", f"{what}. AD may be misconfigured; nobody was suspended.", \
                 counts, results + pending + skipped
-        if mode != "enforce":
-            return "ok", None, counts, results + pending + skipped
-
         started = (await self.db.run(self.db.offboarding_runs.get, run_id))["started_at"]
-        for (uid, p, _why), res in zip(candidates, results, strict=True):
+        if mode != "enforce":
+            # A DISABLED AD account is unambiguous (owner, 2026-11-30): the person's account and
+            # keys are switched off at once, also in report-only mode. Not in the group or not
+            # found stay a report until an admin switches to enforce.
+            for (uid, p, _why, disabled), res in zip(candidates, results, strict=True):
+                if disabled:
+                    await self._suspend_one(uid, p, res, counts, actor, run_id, started)
+            outcome = "failed" if counts["failed"] else "ok"
+            reason = (f"{counts['failed']} suspension(s) failed; see the results."
+                      if counts["failed"] else None)
+            return outcome, reason, counts, results + pending + skipped
+
+        for (uid, p, _why, _disabled), res in zip(candidates, results, strict=True):
             await self._suspend_one(uid, p, res, counts, actor, run_id, started)
         for entry in pending:
             await self._complete_keys(entry, people[entry["uid"]], counts, actor, run_id)
@@ -514,6 +531,33 @@ class OffboardingService:
     def next_run(self) -> datetime:
         return next_run(self.now(), self.settings()["time"])
 
+    async def disabled_pending(self) -> bool:
+        """A known person, not suspended yet, whose every AD name is disabled? The cheap check
+        before a run (raises on AD or admin trouble)."""
+        people, _missing, _skipped = await self._scope()
+        todo = [p for p in people.values() if not p["suspended"]]
+        names = sorted({n for p in todo for n in p["names"]}, key=str.lower)
+        if not names:
+            return False
+        statuses = await self.app.state.authenticator.account_statuses(names)
+        return any(all(statuses.get(n) == "disabled" for n in p["names"]) for p in todo)
+
+    async def check_disabled(self) -> dict[str, Any] | None:
+        """Switch off a disabled person without waiting for the daily run: when someone is
+        disabled in AD, run the job now (it suspends disabled accounts in either mode, with the
+        usual abort limits). Nothing is recorded when nobody is disabled. Never raises."""
+        if self.running:
+            return None
+        try:
+            if not await self.disabled_pending():
+                return None
+            return await self.run("schedule", "system")  # an automatic run, like the daily one
+        except AlreadyRunning:
+            return None
+        except Exception:  # noqa: BLE001 - the next check or the daily run tries again
+            log.exception("disabled-account check failed")
+            return None
+
     async def schedule_loop(self) -> None:
         """Run daily at the configured time. Re-reads the settings every `TICK` seconds,
         so a changed time takes effect without a restart. Never raises."""
@@ -528,6 +572,11 @@ class OffboardingService:
                 target = next_run(after, self.settings()["time"])
                 wait = (target - self.now()).total_seconds()
                 if wait > 0:
+                    if self._last_quick is None:
+                        self._last_quick = self.now()  # the first check one interval after start
+                    elif (self.now() - self._last_quick).total_seconds() >= DISABLED_CHECK_SECONDS:
+                        self._last_quick = self.now()
+                        await self.check_disabled()
                     await self.sleep(min(wait, TICK))
                     continue
                 try:

@@ -67,8 +67,8 @@ def test_settings_defaults_validation_and_audit(env):
     r = env.bob.get(S)
     assert r.status_code == 200
     d = r.json()
-    assert (d["nearFullPercent"], d["maxKeyAgeDays"]) == (90, 180)
-    assert d["defaults"] == {"nearFullPercent": 90, "maxKeyAgeDays": 180}
+    assert (d["nearFullPercent"], d["maxKeyAgeDays"]) == (90, 365)
+    assert d["defaults"] == {"nearFullPercent": 90, "maxKeyAgeDays": 365}
     assert d["limits"] == {"nearFullPercent": [50, 100], "maxKeyAgeDays": [0, 3650]}
     assert d["email"] == {"enabled": False} and d["schedule"]["time"] == "07:00"
     assert d["schedule"]["lastRun"] is None
@@ -92,12 +92,12 @@ def test_settings_defaults_validation_and_audit(env):
 
     r = env.bob.put(S, json={"nearFullPercent": 80}, headers=H)
     assert r.status_code == 200
-    assert (r.json()["nearFullPercent"], r.json()["maxKeyAgeDays"]) == (80, 180)
-    assert env.db.settings.get("notices") == {"nearFullPercent": 80, "maxKeyAgeDays": 180}
+    assert (r.json()["nearFullPercent"], r.json()["maxKeyAgeDays"]) == (80, 365)
+    assert env.db.settings.get("notices") == {"nearFullPercent": 80, "maxKeyAgeDays": 365}
     [a] = acts(env, "admin.settings.notices")
     assert (a["actor"], a["target_type"], a["target"]) == ("bob", "setting", "notices")
-    assert a["details"] == {"before": {"nearFullPercent": 90, "maxKeyAgeDays": 180},
-                            "after": {"nearFullPercent": 80, "maxKeyAgeDays": 180}}
+    assert a["details"] == {"before": {"nearFullPercent": 90, "maxKeyAgeDays": 365},
+                            "after": {"nearFullPercent": 80, "maxKeyAgeDays": 365}}
     assert env.bob.put(S, json={"nearFullPercent": 80}, headers=H).status_code == 200
     assert len(acts(env, "admin.settings.notices")) == 1  # unchanged: not audited
     assert env.bob.put(S, json={"maxKeyAgeDays": 0}, headers=H).json()["maxKeyAgeDays"] == 0
@@ -225,7 +225,7 @@ def make_old(env, access_key, days):
 
 def test_credentials_list_ages(env):
     d = env.alice.get("/api/credentials").json()
-    assert d["maxKeyAgeDays"] == 180
+    assert d["maxKeyAgeDays"] == 365
     [k] = d["keys"]
     assert k["ageDays"] == 0 and k["ageExact"] is False and k["rotateSoon"] is False
     assert k["ageKnownSince"].endswith("Z")
@@ -239,9 +239,9 @@ def test_credentials_list_ages(env):
     by = {x["accessKey"]: x for x in env.alice.get("/api/credentials").json()["keys"]}
     assert by[new]["ageExact"] is True and by[new]["ageDays"] == 0
 
-    make_old(env, k["accessKey"], 200)
+    make_old(env, k["accessKey"], 400)
     by = {x["accessKey"]: x for x in env.alice.get("/api/credentials").json()["keys"]}
-    assert by[k["accessKey"]]["ageDays"] == 200 and by[k["accessKey"]]["rotateSoon"] is True
+    assert by[k["accessKey"]]["ageDays"] == 400 and by[k["accessKey"]]["rotateSoon"] is True
     env.bob.put(S, json={"maxKeyAgeDays": 0}, headers=H)
     d = env.alice.get("/api/credentials").json()
     assert d["maxKeyAgeDays"] is None and not any(x["rotateSoon"] for x in d["keys"])
@@ -264,7 +264,7 @@ def test_subuser_key_ages(env):
     second = env.alice.post("/api/subusers/ci/keys", headers=H).json()["accessKey"]
     make_old(env, first, 365)
     d = env.alice.get("/api/subusers").json()
-    assert d["maxKeyAgeDays"] == 180
+    assert d["maxKeyAgeDays"] == 365
     by = {k["accessKey"]: k for k in d["subusers"][0]["keys"]}
     assert by[first]["rotateSoon"] is True and by[first]["ageDays"] == 365
     assert by[second]["rotateSoon"] is False and by[second]["ageExact"] is True
@@ -296,7 +296,7 @@ def test_cloud_key_list_ages(env):
          "createdAt": datetime.now(UTC).isoformat()}])
     env.db.cloud_accounts.record("alice", "s3-alice", "created")
     d = env.alice.get("/api/cloud/credentials").json()
-    assert d["maxKeyAgeDays"] == 180
+    assert d["maxKeyAgeDays"] == 365
     by = {k["accessKey"]: k for k in d["keys"]}
     assert by["AKIAOLD0000000000001"]["rotateSoon"] is True
     assert by["AKIAOLD0000000000001"]["ageDays"] == 400
@@ -317,12 +317,12 @@ def test_key_reminder_once_a_month(env):
     assert res["keys"] == 2 and res["oldKeys"] == 0 and mail.keys == []
     own = next(r for r in env.db.key_ages.list() if r["kind"] == "user")["access_key"]
     sub = next(r for r in env.db.key_ages.list() if r["kind"] == "subuser")["access_key"]
-    make_old(env, own, 200)
-    make_old(env, sub, 181)
+    make_old(env, own, 400)
+    make_old(env, sub, 366)
     res = tick(env, now)
     assert res["oldKeys"] == 2 and res["keyNotices"] == 2
     [(to, keys, limit, cloud)] = mail.keys
-    assert (to, limit, cloud) == ("alice@example.org", 180, False)
+    assert (to, limit, cloud) == ("alice@example.org", 365, False)
     assert sorted((k["last4"], k["exact"], k.get("subuser")) for k in keys) == sorted(
         [(own[-4:], False, None), (sub[-4:], True, "ci")])
     tick(env, now + DAY)
@@ -335,7 +335,7 @@ def test_key_reminder_once_a_month(env):
     a = rows[-1]
     assert (a["actor"], a["target_type"]) == ("system", "access_key")
     assert a["details"]["uid"] == "alice" and a["details"]["kind"] == "user"
-    assert a["details"]["ageExact"] is False and a["details"]["limitDays"] == 180
+    assert a["details"]["ageExact"] is False and a["details"]["limitDays"] == 365
     assert a["details"]["emailed"] is True
     s = [a for a in acts(env, "credentials.key.age_notice") if a["target"] == sub][0]
     assert s["details"]["subuser"] == "ci"
@@ -347,7 +347,7 @@ def test_key_reminder_retry_off_and_email_off(env):
     now = datetime.now(UTC)
     tick(env, now)
     own = env.db.key_ages.list()[0]["access_key"]
-    make_old(env, own, 300)
+    make_old(env, own, 400)
     tick(env, now)
     assert age_row(env, own)["reminded_at"] is None  # failed: tomorrow again
     mail.fail = False

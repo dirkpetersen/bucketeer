@@ -41,7 +41,8 @@ audit log. Secrets are never stored in it. It is backed up every night.
 ## Background jobs
 
 - Offboarding: a daily job suspends users whose AD account is disabled or left the group.
-  It starts in report-only mode and has safety limits.
+  It starts in report-only mode and has safety limits. Every 15 minutes a quick check
+  switches off accounts that were disabled in AD, in either mode.
 - Bucket delete: a non-empty bucket is emptied through S3 with the user's key, with
   progress, and resumes after a restart.
 - Key clean-up: unfinished bucket-key creations are rolled back at startup.

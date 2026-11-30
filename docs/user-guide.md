@@ -16,7 +16,9 @@ university account, connect your computer in one step, and create buckets for yo
 
 Open Bucketeer and log in with your **username or email address** and your normal
 password. Your S3 account is created the first time you log in. It has no overall storage
-limit: each bucket has its own quota (see "Create a bucket").
+limit: each bucket has its own quota (see "Create a bucket"). If your university account is disabled, your
+access and keys are switched off within about 15 minutes; they work again once the account is
+enabled and you log in.
 
 <figure class="osu-shot" markdown>
 ![The Bucketeer login page](assets/screens/login.webp#only-light)
@@ -91,7 +93,7 @@ aws --profile s3-cloud s3 ls
 ### Old keys { #old-keys }
 
 Keys are best replaced now and then. With **Advanced** on, the Credentials card shows how old
-each key is, and **Rotate soon** once it is older than your admins' limit (180 days unless
+each key is, and **Rotate soon** once it is older than your admins' limit (365 days unless
 they changed it). Bucketeer also emails you about such keys, at most once a month per key;
 the email names only the last four characters. For a key made before Bucketeer kept track,
 the age counts from the day Bucketeer first saw it, so it says "at least".

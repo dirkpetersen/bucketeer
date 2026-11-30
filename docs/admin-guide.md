@@ -392,7 +392,7 @@ but nobody is emailed.
   shows **Nearly full** from the same level. Buckets of bucket keys, the service and backup
   users and suspended owners are skipped. Audited as `bucket.near_full_notice`.
 - **Old access keys**: people get one email naming each own key, subuser key and cloud key
-  older than **Key age reminder after** (180 days unless changed; 0 switches it off), at
+  older than **Key age reminder after** (365 days unless changed; 0 switches it off), at
   most once a month per key, with only its last four characters and how to rotate it.
   RGW keeps no creation date, so Bucketeer records one when it makes a key; a key made
   before counts from the day Bucketeer first saw it ("at least"). Cloud keys use AWS's own
@@ -409,7 +409,7 @@ The card shows the last check and when the next one runs. Changes are audited as
 | Buckets | On-premises and cloud buckets (filter All / On premises / Cloud; cloud rows have a "Cloud" badge and their storage class). Usage, bucket quotas, budget numbers (with a check against the format), chargeback CSV, Write Bucketeer tags. A cloud bucket's size comes from AWS CloudWatch (daily, a day or two late; empty while AWS can't be reached) and its quota is in whole TiB; an administrator's quota change is not limited by the weekly limit but is recorded, and the bucket's quota tag is updated. **Full in** shows "~N weeks" (or days, under two weeks) for buckets that reach their quota within 90 days at the pace of the last 30 days (a straight line through the daily size readings; at least 7 readings over 7 days); hover it for the growth per day. Sort by it to see what fills first. |
 | Bucket keys | All keys scoped to one bucket; revoke them. Admins never see a secret. |
 | Audit | Who did what and when; filter and export CSV. |
-| Offboarding | Daily check against AD. Starts in report-only mode; switch to enforce when you trust it. An aborted or failed run emails the alert contacts. |
+| Offboarding | Daily check against AD. Starts in report-only mode; switch to enforce when you trust it. Even in report-only mode, a person whose AD account is **disabled** loses access within about 15 minutes, also in report-only mode: their account and keys are switched off, and come back by themselves when the account is enabled again and they log in. An aborted or failed run emails the alert contacts. |
 | Settings | Default location (On Premises or Cloud), [alert emails](#alert-emails), bucket naming rules, budget number format, placements, bucket quotas (default bucket quota and weekly limit), uid mappings, notification endpoints, user notices (near-full and key age emails). |
 
 ## Cloud (AWS) { #cloud }

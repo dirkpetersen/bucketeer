@@ -167,7 +167,8 @@ curl -s https://bucketeer.example.edu/health    # {"status":"ok"}
       administrators only.
 4. Open **Admin, Billing**: the product prices, currency and fiscal year start, and the
    billing contacts who get the monthly chargeback sheet.
-5. **Admin, Offboarding** starts in report-only mode. Switch to enforce when the reports
+5. **Admin, Offboarding** starts in report-only mode (disabled AD accounts are switched off
+   in either mode). Switch to enforce when the reports
    look right.
 
 Then ask a test user to log in, run **Set up this computer**, and create a bucket. Point

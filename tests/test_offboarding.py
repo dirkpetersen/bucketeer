@@ -150,6 +150,40 @@ def test_report_mode_suspends_nothing(env, lenient):
     assert [a["action"] for a in acts(env, "offboarding.")] == ["offboarding.run"]
 
 
+def test_disabled_account_is_switched_off_even_in_report_mode(env, lenient):
+    """Owner, 2026-11-30: a DISABLED AD account loses access at once, also in report-only
+    mode (account and bucket keys suspended by offboarding, so a later login restores them).
+    Leaving the group or not being found stay a report."""
+    k = env.db.bucket_keys.create("acme$carol", "alice", "alice-data", "read")
+    leave(env, "alice")  # disabled
+    run = go(env, "schedule", "system")
+    assert run["mode"] == "report" and run["outcome"] == "ok"
+    assert results(run)["alice"]["action"] == "suspended" and run["counts"]["suspended"] == 1
+    assert suspended(env, "alice") and suspended(env, "acme$carol")
+    assert env.db.bucket_keys.get(k["id"])["suspended_by"] == "offboarding"
+    assert env.db.known_accounts.get("alice")["offboarding_suspended_at"]
+    # only DISABLED acts in report mode: bob left the group and is only reported
+    leave(env, "bob", "group")
+    run = go(env, "schedule", "system")
+    assert results(run)["bob"]["action"] == "would_suspend" and not suspended(env, "bob")
+
+
+def test_disabled_check_runs_only_when_someone_is_disabled(env, lenient):
+    """The quick check between the daily runs records nothing while nobody is disabled, and
+    runs the job (an automatic run: trigger schedule, actor system) as soon as someone is."""
+    assert asyncio.run(env.svc.check_disabled()) is None
+    assert env.db.offboarding_runs.list() == [] and acts(env, "offboarding.") == []
+    leave(env, "bob", "group")  # not disabled: still nothing to do between runs
+    assert asyncio.run(env.svc.check_disabled()) is None
+    leave(env, "alice")
+    run = asyncio.run(env.svc.check_disabled())
+    assert run["trigger"] == "schedule" and run["actor"] == "system"
+    assert results(run)["alice"]["action"] == "suspended" and suspended(env, "alice")
+    assert not suspended(env, "bob")  # left the group: reported, not suspended
+    env.svc.running = True  # a run in progress: the check stays out of its way
+    assert asyncio.run(env.svc.check_disabled()) is None
+
+
 def test_enforce_suspends_user_and_keys_by_offboarding(env, lenient):
     k = env.db.bucket_keys.create("acme$carol", "alice", "alice-data", "read")
     direct = env.db.bucket_keys.create("bob", "alice", "alice-data", "read")
@@ -542,6 +576,41 @@ def test_scheduler_runs_daily_at_the_configured_time(env):
     asyncio.run(main())
     assert fired[0] == (datetime(2026, 10, 14, 3, 0), "schedule", "system")
     assert fired[1] == (datetime(2026, 10, 15, 3, 0), "schedule", "system")
+
+
+def test_scheduler_checks_for_disabled_accounts_every_15_minutes(env):
+    """Between the daily runs the loop looks for disabled accounts every
+    DISABLED_CHECK_SECONDS (first one interval after start), so a disabled person loses
+    access within about 15 minutes."""
+    clock = [datetime(2026, 10, 14, 2, 0)]
+    checks, fired = [], []
+
+    async def sleep(seconds):
+        clock[0] += timedelta(seconds=seconds)
+        await asyncio.sleep(0)
+
+    async def fake_run(trigger, actor):
+        fired.append(clock[0])
+
+    async def fake_check():
+        checks.append(clock[0])
+
+    env.svc.now, env.svc.sleep, env.svc.run = lambda: clock[0], sleep, fake_run
+    env.svc.check_disabled = fake_check
+
+    async def main():
+        task = asyncio.get_running_loop().create_task(env.svc.schedule_loop())
+        while not fired:
+            await asyncio.sleep(0.001)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(main())
+    assert offboarding.DISABLED_CHECK_SECONDS == 900
+    # (the loop may run a little past 03:00 before the test stops it)
+    assert checks[:3] == [datetime(2026, 10, 14, 2, 15), datetime(2026, 10, 14, 2, 30),
+                          datetime(2026, 10, 14, 2, 45)]
+    assert fired[0] == datetime(2026, 10, 14, 3, 0)  # the daily run still runs at its time
 
 
 def test_scheduler_follows_a_changed_time(env):

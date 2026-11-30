@@ -20,7 +20,8 @@
 - **Audit.** Every change is written to an append-only log. A test fails when a new
   mutating route is not audited.
 - **Offboarding.** It suspends but never deletes, aborts when AD looks wrong, and starts in
-  report-only mode.
+  report-only mode. A disabled AD account is switched off within about 15 minutes in either
+  mode, keys included, and switched back on when the account returns and logs in.
 - **Cloud (AWS).** Bucketeer's own IAM user manages users and buckets but has an explicit
   Deny on reading or writing objects. Each person gets their own IAM user with a permissions
   boundary, and reaches a bucket only through that bucket's policy. A cloud secret is shown

@@ -42,7 +42,7 @@ without a flag is there for everyone who can log in.
 | Access keys and config files | See your access keys, reveal a secret for 60 seconds, and copy ready-made `~/.aws/config` and `~/.aws/credentials` text. | <span class="osu-pill adv">Advanced</span> |
 | Create, rotate and delete keys | Up to 5 keys; rotate makes the new key before removing the old one. | <span class="osu-pill adv">Advanced</span> |
 | Subusers | Up to 5 extra identities with read, write, read-write or full-control access to all your buckets, each with up to 2 keys. | <span class="osu-pill adv">Advanced</span> |
-| Key age | Each key shows its age, and a "Rotate soon" chip once it is older than the limit (180 days by default). | <span class="osu-pill adv">Advanced</span> |
+| Key age | Each key shows its age, and a "Rotate soon" chip once it is older than the limit (365 days by default). | <span class="osu-pill adv">Advanced</span> |
 | Old key reminders | An email when a key is older than the limit, at most once a month per key. | |
 
 ## Buckets
@@ -111,13 +111,13 @@ without a flag is there for everyone who can log in.
 | Buckets | Every bucket on premises and in the cloud, with owner, budget number, usage, quota and "Full in" forecast; filter by location; change quotas; write Bucketeer tags in bulk. | <span class="osu-pill admin">Sysadmin</span> |
 | Bucket keys | Every bucket key with its owner and state; revoke any of them. | <span class="osu-pill admin">Sysadmin</span> |
 | Audit log | Every change, who made it and when; filter, page and export to CSV. | <span class="osu-pill admin">Sysadmin</span> |
-| Offboarding | A daily check that suspends (never deletes) people whose AD account is disabled or who left the group. It starts in report-only mode, stops when AD looks wrong, and undoes itself when the person logs in again. | <span class="osu-pill admin">Sysadmin</span> |
+| Offboarding | A daily check that suspends (never deletes) people whose AD account is disabled or who left the group. A disabled AD account loses access within about 15 minutes, even in report-only mode. It starts in report-only mode, stops when AD looks wrong, and undoes itself when the person logs in again. | <span class="osu-pill admin">Sysadmin</span> |
 | Bucket naming | Rules and an optional prefix for new bucket names. | <span class="osu-pill admin">Sysadmin</span> |
 | Budget number format | A pattern and an example that budget numbers must follow. | <span class="osu-pill admin">Sysadmin</span> |
 | Placements | Which storage placements users may choose. | <span class="osu-pill admin">Sysadmin</span> |
 | User id mappings | Link an AD name to an existing S3 account. | <span class="osu-pill admin">Sysadmin</span> |
 | Notification endpoints | The list of endpoints users may send bucket events to. | <span class="osu-pill admin">Sysadmin</span> |
-| User notices | The nearly-full percentage (90%) and the key age limit (180 days). | <span class="osu-pill admin">Sysadmin</span> |
+| User notices | The nearly-full percentage (90%) and the key age limit (365 days). | <span class="osu-pill admin">Sysadmin</span> |
 | Alert emails | Who is told about failed backups, failed restore tests, failed offboarding runs and missing backups. | <span class="osu-pill admin">Sysadmin</span> |
 
 ## Billing and finance
