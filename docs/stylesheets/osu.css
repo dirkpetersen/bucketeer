@@ -92,6 +92,12 @@
 .md-typeset .osu-pill.cli { background: color-mix(in srgb, var(--osu-stratosphere) 16%, transparent); color: var(--osu-stratosphere); }
 .md-typeset .osu-pill.mount { background: color-mix(in srgb, var(--osu-pine) 18%, transparent); color: var(--osu-pine); }
 [data-md-color-scheme="slate"] .md-typeset .osu-pill.cli { color: #5AB4D6; }
+.md-typeset .osu-pill.adv { background: color-mix(in srgb, var(--osu-stratosphere) 16%, transparent); color: var(--osu-stratosphere); }
+.md-typeset .osu-pill.admin { background: color-mix(in srgb, var(--osu-orange) 16%, transparent); color: #A8320A; }
+.md-typeset .osu-pill.cloud { background: color-mix(in srgb, var(--osu-pine) 18%, transparent); color: var(--osu-pine); }
+[data-md-color-scheme="slate"] .md-typeset .osu-pill.adv { color: #5AB4D6; }
+[data-md-color-scheme="slate"] .md-typeset .osu-pill.admin { color: #FF8A5C; }
+[data-md-color-scheme="slate"] .md-typeset .osu-pill.cloud { color: #8CC47A; }
 [data-md-color-scheme="slate"] .md-typeset .osu-pill.mount { color: #8CC47A; }
 @media (prefers-reduced-motion: reduce) { .md-typeset .osu-card { transition: none; } .md-typeset .osu-card:hover { transform: none; } }
 @media (max-width: 44.99em) {

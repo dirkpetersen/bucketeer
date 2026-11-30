@@ -11,6 +11,7 @@ site_dir = "site"
 extra_css = ["stylesheets/osu.css"]
 nav = [
   { "Home" = "index.md" },
+  { "Features" = "features.md" },
   { "For users" = [
     { "User guide" = "user-guide.md" },
     { "S3 clients" = "s3-clients.md" },
