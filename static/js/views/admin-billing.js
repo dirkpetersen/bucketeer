@@ -259,7 +259,11 @@ export function renderBilling() {
     const rep = data.report;
     const month = h("input", { class: "input mono-input", id: "bl-month", type: "month", value: rep.lastMonth, max: data.months[data.months.length - 1], required: true, pattern: "[0-9]{4}-[0-9]{2}" });
     const download = h("a", { class: "btn", download: "" }, icon("download"), "Download .xlsx");
-    const sync = () => { download.href = `/api/admin/billing/chargeback.xlsx?month=${encodeURIComponent(month.value)}`; };
+    const downloadCsv = h("a", { class: "btn", download: "" }, icon("download"), "Download .csv");
+    const sync = () => {
+      download.href = `/api/admin/billing/chargeback.xlsx?month=${encodeURIComponent(month.value)}`;
+      downloadCsv.href = `/api/admin/billing/chargeback.csv?month=${encodeURIComponent(month.value)}`;
+    };
     month.addEventListener("input", sync);
     sync();
     // The picked month also drives the AWS panel and the budget-number card below.
@@ -334,7 +338,7 @@ export function renderBilling() {
       rep.cloudBilling ? h("p", { class: "set-hint", text: "Cloud buckets are billed at their real AWS cost from the billing export, in cents (Quantity 1234 = $12.34). Cloud buckets Bucketeer can't place, system costs and S3 costs without a bucket are listed on the Problems sheet with their amounts." }) : null,
       h("div", { class: "bl-month" },
         h("div", { class: "field" }, h("label", { for: "bl-month", text: "Month" }), month),
-        h("div", { class: "bl-tools" }, download, sendNow)),
+        h("div", { class: "bl-tools" }, download, downloadCsv, sendNow)),
       cloud ? cloud.box : null,
       data.email.enabled ? null : h("div", { class: "set-warn", role: "note" }, icon("alert"),
         h("span", { text: "Email is off (SMTP_FROM is empty in the server settings), so the sheet can only be downloaded." })),

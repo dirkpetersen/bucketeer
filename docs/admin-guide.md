@@ -82,7 +82,9 @@ Bucket keys keep their zero user quota.
 ### Chargeback sheet (.xlsx)
 
 Pick a month and click **Download .xlsx** for the sheet finance imports
-(`bucketeer-chargeback-YYYY-MM.xlsx`). Sheet 1 has one row per bucket:
+(`bucketeer-chargeback-YYYY-MM.xlsx`), or **Download .csv** for the same rows as CSV in the
+same ten columns (`bucketeer-chargeback-YYYY-MM.csv`, UTF-8 with a byte-order mark, dates as
+m/d/yyyy). Sheet 1 has one row per bucket:
 
 | Column | Value |
 |---|---|

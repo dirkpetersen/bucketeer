@@ -262,3 +262,35 @@ def test_the_sheet_is_unchanged_by_the_refactor(cloud_env):
     ws = load_workbook(io.BytesIO(env.bob.get(
         "/api/admin/billing/chargeback.xlsx?month=2026-10").content)).worksheets[0]
     assert [c.value for c in ws[1]] == billing_report.COLUMNS and ws.max_column == 10
+
+
+def test_csv_is_the_sheet_in_the_finance_layout(cloud_env):
+    """The CSV has the .xlsx's ten columns and the same rows and values (no Problems), dates
+    as m/d/yyyy, UTF-8 with BOM, CRLF; reading it is audited as an export."""
+    import csv
+
+    env = cloud_env
+    seed_onprem(env)
+    upload_export("2026-10", [OCTOBER])
+    r = env.bob.get("/api/admin/billing/chargeback.csv?month=2026-10")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["content-disposition"] == \
+        'attachment; filename="bucketeer-chargeback-2026-10.csv"'
+    assert r.content.startswith(b"\xef\xbb\xbf") and b"\r\n" in r.content
+    text = r.content.decode("utf-8-sig")
+    rows = list(csv.reader(io.StringIO(text, newline="")))
+    ws = load_workbook(io.BytesIO(env.bob.get(
+        "/api/admin/billing/chargeback.xlsx?month=2026-10").content)).worksheets[0]
+    xlsx_rows = [[("" if c.value is None else str(c.value)) for c in row]
+                 for row in ws.iter_rows(min_row=1, max_col=10)]
+    assert rows[0] == billing_report.COLUMNS
+    assert len(rows[0]) == 10 and all(len(x) == 10 for x in rows)
+    for got, want in zip(rows[1:], xlsx_rows[1:], strict=True):
+        assert [got[i] for i in (0, 1, 2, 3, 6, 8)] == [want[i] for i in (0, 1, 2, 3, 6, 8)]
+        assert got[7] == "" and got[9] == ""  # Order and Project Name stay empty
+        assert got[4] == "10/1/2026" and got[5] == "10/31/2026"  # m/d/yyyy, no zero padding
+    assert len(rows) == len(xlsx_rows)
+    (a,) = actions(env, "admin.export.billing_csv")
+    assert a["details"]["month"] == "2026-10"
+    assert a["details"]["rows"] == len(rows) - 1

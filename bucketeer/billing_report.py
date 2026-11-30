@@ -20,6 +20,10 @@ the RGW user's email; else the uid, listed on Problems). B = the budget number, 
 missing or not matching the admin pattern (listed on Problems). Every text cell goes
 through `admin.csv_safe` (formula injection works in xlsx too).
 
+* `GET /api/admin/billing/chargeback.csv?month=YYYY-MM` -> the same rows as CSV in the finance
+  layout (`COLUMNS`, the ten columns of the .xlsx, dates m/d/yyyy; UTF-8 with BOM, CRLF,
+  `csv_safe` cells); attachment `bucketeer-chargeback-YYYY-MM.csv`; audit
+  `admin.export.billing_csv`.
 * `GET /api/admin/billing/chargeback.xlsx?month=YYYY-MM` (not a future month) -> the file,
   attachment `bucketeer-chargeback-YYYY-MM.xlsx`, `no-store`; audit
   `admin.export.billing_xlsx` (target_type `report`, details month, rows, problems).
@@ -303,6 +307,35 @@ def _text(value: Any) -> str | None:
 
     text = ILLEGAL_CHARACTERS_RE.sub("", csv_safe(value))
     return text or None
+
+
+def _mdy(value) -> str:
+    """A date as the sheet shows it (m/d/yyyy, no leading zeros), '' when there is none."""
+    if value is None:
+        return ""
+    if hasattr(value, "month"):
+        return f"{value.month}/{value.day}/{value.year}"
+    return str(value)
+
+
+def to_csv(rows: list[dict]) -> bytes:
+    """The sheet as CSV for the finance import: the same ten columns and rows as the .xlsx
+    (the Problems sheet is not included). UTF-8 with BOM, CRLF, every cell `csv_safe`."""
+    import csv
+
+    from .admin import csv_safe
+
+    def cell(value) -> str:
+        return "" if value is None else csv_safe(str(value))
+
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(COLUMNS)
+    for r in rows:
+        w.writerow([cell(r["email"]), cell(r["index"]), cell(r["product"]), cell(r["quantity"]),
+                    _mdy(r["orderDate"]), _mdy(r["fulfillmentDate"]), cell(r["note"]), "",
+                    cell(r["referenceId"]), ""])
+    return ("\ufeff" + buf.getvalue()).encode("utf-8")
 
 
 def to_xlsx(rows: list[dict], problems: list[dict]) -> bytes:
@@ -623,6 +656,20 @@ def _check_month(request: Request, month: str) -> str:
     if month > billing.month_key(today) or month < "2000-01":
         raise HTTPException(422, "Pick a month that has started.")
     return month
+
+
+@router.get("/chargeback.csv")
+async def chargeback_csv(request: Request, admin: Admin, db: Db,
+                         month: Annotated[str, Query(pattern=MONTH_PATTERN)]):
+    """The month's sheet as CSV, in the finance layout (the same rows as the .xlsx)."""
+    month = _check_month(request, month)
+    c = await chargeback(request.app, month)
+    data = await asyncio.to_thread(to_csv, c["rows"])
+    await db.run(db.audit.add, admin.username, "admin.export.billing_csv", "report",
+                 "billing", {"month": month, "rows": len(c["rows"])})
+    return Response(data, media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="bucketeer-chargeback-{month}.csv"',
+        "Cache-Control": "no-store"})
 
 
 @router.get("/chargeback.xlsx")
