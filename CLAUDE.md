@@ -100,6 +100,7 @@ The app has to deploy unmodified on [appmotel](https://dirkpetersen.github.io/ap
 - **Health check:** set `HEALTH_CHECK_PATH=/health` in `.env.default` and serve a cheap `GET /health` that doesn't call croit. Traefik polls it every 30s.
 - **Layout gotcha:** a top-level or `src/` directory named `frontend`, `backend`, `api`, `worker`, `db` or `cache` that contains a `requirements.txt`, `package.json`, `pyproject.toml` or `go.mod` switches appmotel into multi-component mode. Keep everything in a single component: one `requirements.txt` at the root, and static assets in a directory such as `static/`.
 - appmotel's `.env` also accepts `MEMORY_LIMIT`, `CPU_QUOTA`, `RATE_LIMIT_AVG`, `RATE_LIMIT_BURST` and `DISABLE_RATE_LIMIT`.
+- **Proxy rate limit (2026-12-02):** one page load is about 85 requests (64 script modules, no build step; JS/CSS are revalidated on every load). appmotel's default Traefik limit (100/s, burst 50) answered 429 to part of that burst, the module graph failed and Chrome users saw an empty dark page. `.env.default` therefore sets `RATE_LIMIT_AVG=300` and `RATE_LIMIT_BURST=600` (appmotel-only variables, `APPMOTEL_ONLY` in `tests/test_config.py`); a running installation needs them set by hand (`docs/deployment.md` "Proxy rate limit"). `static/js/loadguard.js` (classic script after the app module in `index.html`) reloads once and then shows "Bucketeer could not load" with a Reload button (`.load-fail` in `base.css`) when the app did not start. Keep the number of files per page load in mind when adding modules.
 
 ## croit API
 

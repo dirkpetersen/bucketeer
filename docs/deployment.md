@@ -27,6 +27,23 @@ appmotel never adds new lines to an existing `.env`. After an update, compare yo
 with `.env.default`. Values with `;`, backticks, `$(`, `&&`, `||` or an unquoted `|` must
 be quoted.
 
+### Proxy rate limit
+
+One page load fetches about 85 files at once, because there is no build step and every
+script is its own file. appmotel's default limit per app (100 requests per second, burst
+50) refuses part of that burst with `429`. The app then cannot start, and people see an
+empty dark page, mostly in Chrome. `.env.default` sets a higher limit, but an existing
+`.env` keeps its old lines, so set it once on a running installation:
+
+```bash
+appmo env bucketeer set RATE_LIMIT_AVG 300
+appmo env bucketeer set RATE_LIMIT_BURST 600
+appmo restart bucketeer
+```
+
+The limit counts per client address, so people behind one shared address add up. Login
+attempts have their own limit inside Bucketeer, which this setting does not change.
+
 ## Settings by area
 
 `.env.default` documents every variable. Each one is **REQUIRED** (empty, the app refuses

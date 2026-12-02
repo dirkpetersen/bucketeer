@@ -11,9 +11,15 @@ from .conftest import REQUIRED
 ENV_DEFAULT = Path(__file__).resolve().parent.parent / ".env.default"
 
 
+# Read by appmotel (the Traefik rate limit of the app), never by Bucketeer: one page load is
+# about 85 requests, more than appmotel's default burst of 50, so the template raises it.
+APPMOTEL_ONLY = {"rate_limit_avg": "300", "rate_limit_burst": "600"}
+
+
 def test_env_default_keys_match_fields():
-    keys = {k.lower() for k in dotenv_values(ENV_DEFAULT)}
-    assert keys == set(Settings.model_fields)
+    values = {k.lower(): v for k, v in dotenv_values(ENV_DEFAULT).items()}
+    assert {k: values[k] for k in APPMOTEL_ONLY} == APPMOTEL_ONLY
+    assert set(values) - set(APPMOTEL_ONLY) == set(Settings.model_fields)
 
 
 # Settings that are REQUIRED only for one admin backend (a model validator, so they have
