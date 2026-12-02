@@ -29,8 +29,9 @@ be quoted.
 
 ### Proxy rate limit
 
-One page load fetches about 85 files at once, because there is no build step and every
-script is its own file. appmotel's default limit per app (100 requests per second, burst
+A first visit, and the first one after each update, fetches about 85 files at once,
+because there is no build step and every script is its own file. (Afterwards browsers
+keep the files: their addresses carry a version that changes only when a file changes.) appmotel's default limit per app (100 requests per second, burst
 50) refuses part of that burst with `429`. The app then cannot start, and people see an
 empty dark page, mostly in Chrome. `.env.default` sets a higher limit, but an existing
 `.env` keeps its old lines, so set it once on a running installation:

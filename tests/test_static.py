@@ -29,6 +29,55 @@ def test_assets_and_fonts_cache(settings):
     assert c.get("/showcase.html").status_code == 200
 
 
+def test_pages_point_to_versioned_files_cached_for_a_year(settings):
+    c = client(settings)
+    page = c.get("/")
+    assert page.headers["cache-control"] == "no-cache"
+    refs = re.findall(r'(?:href|src)="([^"]+)"', page.text)
+    assert refs and all(re.match(r"/v/[0-9a-f]{12}/(css|js|img|fonts)/", r) for r in refs)
+    assert c.get("/index.html").text == page.text
+    version = refs[0].split("/")[2]
+    for ref in refs:
+        got = c.get(ref)
+        assert got.status_code == 200, ref
+        assert got.headers["cache-control"] == "public, max-age=31536000, immutable", ref
+        assert got.headers["x-content-type-options"] == "nosniff"
+    # what the files load themselves stays under the version: imports and the CSS fonts
+    assert c.get(f"/v/{version}/js/views/login.js").headers["cache-control"].endswith("immutable")
+    assert c.get(f"/v/{version}/fonts/inter.woff2").headers["cache-control"].endswith("immutable")
+    assert c.get(f"/v/{version}/js/app.js").content == c.get("/js/app.js").content
+    assert f"/v/{version}/js/showcase.js" in c.get("/showcase.html").text
+
+
+def test_old_or_odd_versions_are_never_kept(settings):
+    c = client(settings)
+    old = c.get("/v/000000000000/js/app.js")  # an open tab from before a deploy
+    assert old.status_code == 200 and old.headers["cache-control"] == "no-cache"
+    assert c.get("/v/000000000000/js/nope.js").status_code == 404
+    assert c.get("/v/not-a-version/js/app.js").status_code == 404
+    assert c.get("/v/000000000000/index.html").status_code == 404
+    assert c.get("/v/000000000000/../../app.py").status_code == 404
+    assert c.get("/v/000000000000/%2e%2e/%2e%2e/app.py").status_code == 404
+    assert c.post("/v/000000000000/js/app.js").status_code == 405
+
+
+def test_version_changes_when_a_file_changes(tmp_path):
+    from bucketeer.main import compute_static_version, versioned_page
+
+    (tmp_path / "js").mkdir()
+    f = tmp_path / "js" / "a.js"
+    f.write_text("1")
+    first = compute_static_version(tmp_path)
+    assert first == compute_static_version(tmp_path) and re.fullmatch(r"[0-9a-f]{12}", first)
+    f.write_text("22")
+    assert compute_static_version(tmp_path) != first
+    html = '<link href="css/a.css"><script src="js/a.js"></script><a href="https://x/js/">x</a>'
+    assert versioned_page(html, "abc") == (
+        '<link href="/v/abc/css/a.css"><script src="/v/abc/js/a.js"></script>'
+        '<a href="https://x/js/">x</a>'
+    )
+
+
 def test_api_and_health_behind_static_mount(settings):
     c = client(settings)
     r = c.get("/api/me")

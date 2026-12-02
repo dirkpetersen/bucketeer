@@ -1,13 +1,15 @@
 import asyncio
+import hashlib
 import logging
 import os
+import re
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import (
@@ -74,6 +76,50 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
 }
 ASSET_CACHE = "public, max-age=86400"  # fonts and images: stable, not fingerprinted
+
+# Versioned static files. There is no build step, so file names carry no fingerprint and a
+# page load would re-check about 80 files. Instead the pages (index.html, showcase.html) are
+# served with their css/js/img/fonts addresses rewritten to /v/<version>/..., and files under
+# the current version are cached for a year. The version is a hash of every static file's
+# path, size and modification time, so it changes exactly when a deploy changes a file, and
+# the pages themselves are always re-checked. Relative imports inside the scripts and
+# `../fonts/` in the CSS stay inside the versioned path by themselves.
+VERSIONED_CACHE = "public, max-age=31536000, immutable"
+VERSION_TTL = 2.0  # seconds a computed version is reused
+STATIC_PAGES = {"/": "index.html", "/index.html": "index.html", "/showcase.html": "showcase.html"}
+_ASSET_REF = re.compile(r'\b(href|src)="(css|js|img|fonts)/')
+_VERSION_RE = re.compile(r"[0-9a-f]{12}")
+
+
+def compute_static_version(root: Path = STATIC_DIR) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            st = path.stat()
+            name = path.relative_to(root).as_posix()
+            digest.update(f"{name}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
+    return digest.hexdigest()[:12]
+
+
+class StaticVersion:
+    """The current version of the static files, recomputed at most every VERSION_TTL."""
+
+    def __init__(self, root: Path = STATIC_DIR) -> None:
+        self.root = root
+        self._value = ""
+        self._at = 0.0
+
+    def current(self) -> str:
+        now = time.monotonic()
+        if not self._value or now - self._at > VERSION_TTL:
+            self._value = compute_static_version(self.root)
+            self._at = now
+        return self._value
+
+
+def versioned_page(text: str, version: str) -> str:
+    """The page with its own asset addresses moved under /v/<version>/."""
+    return _ASSET_REF.sub(lambda m: f'{m.group(1)}="/v/{version}/{m.group(2)}/', text)
 
 
 def warn_renamed_env(settings: Settings) -> None:
@@ -287,5 +333,30 @@ def create_app(
     app.include_router(api)
     app.include_router(credentials.setup_router)  # POST /setup/{token}: the token is the credential
 
-    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+    static = StaticFiles(directory=STATIC_DIR, html=True)
+    versions = StaticVersion()
+    app.state.static_version = versions
+
+    async def page(request: Request) -> Response:
+        name = STATIC_PAGES[request.url.path]
+        version = await asyncio.to_thread(versions.current)
+        text = await asyncio.to_thread((STATIC_DIR / name).read_text, "utf-8")
+        return HTMLResponse(versioned_page(text, version), headers={"Cache-Control": "no-cache"})
+
+    for route_path in STATIC_PAGES:
+        app.add_api_route(route_path, page, methods=["GET"], include_in_schema=False)
+
+    @app.get("/v/{version}/{path:path}", include_in_schema=False)
+    async def versioned_file(version: str, path: str, request: Request) -> Response:
+        # Any version label serves the file (an open tab may still ask for the previous one),
+        # but only the current one may be kept: an old label gets today's file, re-checked.
+        if not _VERSION_RE.fullmatch(version) or path.endswith(".html"):
+            return Response(status_code=404)
+        response = await static.get_response(path, request.scope)
+        current = await asyncio.to_thread(versions.current)
+        if response.status_code in (200, 304) and version == current:
+            response.headers["Cache-Control"] = VERSIONED_CACHE
+        return response
+
+    app.mount("/", static, name="static")
     return app
