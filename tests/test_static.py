@@ -59,6 +59,10 @@ def test_old_or_odd_versions_are_never_kept(settings):
     assert c.get("/v/000000000000/../../app.py").status_code == 404
     assert c.get("/v/000000000000/%2e%2e/%2e%2e/app.py").status_code == 404
     assert c.post("/v/000000000000/js/app.js").status_code == 405
+    current = re.search(r'src="/v/([0-9a-f]{12})/', c.get("/").text).group(1)
+    head = c.head(f"/v/{current}/js/app.js")
+    assert head.status_code == 200 and head.headers["cache-control"].endswith("immutable")
+    assert c.head("/").status_code == 200
 
 
 def test_version_changes_when_a_file_changes(tmp_path):

@@ -344,9 +344,9 @@ def create_app(
         return HTMLResponse(versioned_page(text, version), headers={"Cache-Control": "no-cache"})
 
     for route_path in STATIC_PAGES:
-        app.add_api_route(route_path, page, methods=["GET"], include_in_schema=False)
+        app.add_api_route(route_path, page, methods=["GET", "HEAD"], include_in_schema=False)
 
-    @app.get("/v/{version}/{path:path}", include_in_schema=False)
+    @app.api_route("/v/{version}/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def versioned_file(version: str, path: str, request: Request) -> Response:
         # Any version label serves the file (an open tab may still ask for the previous one),
         # but only the current one may be kept: an old label gets today's file, re-checked.
