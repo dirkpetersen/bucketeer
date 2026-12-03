@@ -2,10 +2,11 @@ import { isAdvanced, subscribe } from "../advanced.js";
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { bucketOptions, createBucket } from "../api.js";
-import { checkBudget } from "../budget.js";
+import { checkBudget, needsDefaultBudget } from "../budget.js";
 import { quotaPicker } from "./quota-picker.js";
 
-// createBucketDialog() -> Promise<{ created: object } | null>
+// createBucketDialog() -> Promise<{ created } | { error } | { budgetMissing: true } | {}>
+// budgetMissing: no default budget number saved yet; nothing was opened.
 // A native <dialog> form. The server is authoritative for every rule (naming, budget
 // format, placement); the checks here give instant feedback only. Object lock and
 // placement live under "Advanced" and are shown only when the global toggle is on
@@ -30,6 +31,7 @@ export async function createBucketDialog() {
   } catch (err) {
     return { error: err };
   }
+  if (needsDefaultBudget(opts)) return { budgetMissing: true };
   const prefix = opts.naming.prefix || "";
 
   const name = h("input", {

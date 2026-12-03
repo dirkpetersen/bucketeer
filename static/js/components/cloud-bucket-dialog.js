@@ -1,7 +1,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { checkCloudBucketName, cloudBucketOptions, createCloudBucket } from "../api.js";
-import { checkBudget } from "../budget.js";
+import { checkBudget, needsDefaultBudget } from "../budget.js";
 import { formatMoney, quotaPicker } from "./quota-picker.js";
 
 // cloudBucketDialog() -> Promise<{ created } | { error }>
@@ -48,6 +48,7 @@ export async function cloudBucketDialog() {
     return { error: err };
   }
   if (opts.refused) return { error: new Error(opts.refused) };
+  if (needsDefaultBudget(opts)) return { budgetMissing: true };
   const room = opts.maxNameLength;
   const products = Object.fromEntries(opts.storageClasses.map((c) => [c.id, c.product]));
   let storageClass = opts.defaultStorageClass || "intelligent";

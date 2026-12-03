@@ -30,7 +30,8 @@ enabled and you log in.
 
 Every bucket is charged to a budget number (an index or worktag, for example `DN099999`).
 Until you save a default one, Bucketeer opens your profile first after you log in, and you
-cannot create buckets or keys. Type your number, click **Save**, then **Go to my
+cannot create buckets or keys: **Create bucket** takes you back to your profile instead of
+opening the dialog. Type your number, click **Save**, then **Go to my
 workspace**. You can still choose another number for each bucket.
 
 <figure class="osu-shot" markdown>

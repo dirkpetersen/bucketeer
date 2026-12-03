@@ -3,6 +3,7 @@ import { icon } from "../icons.js";
 import { deleteBucket, listBuckets, listDeleteJobs, reconcileBuckets, retryDeleteJob, setBucketVersioning } from "../api.js";
 import { formatBytes, formatCount } from "../format.js";
 import { toast } from "../components/toast.js";
+import { askForDefaultBudget } from "../budget.js";
 import { confirmDialog, nameSpan } from "../components/confirm-dialog.js";
 import { deleteBucketDialog, deleteJobBlock } from "../components/bucket-delete.js";
 import { createBucketDialog } from "../components/create-bucket-dialog.js";
@@ -273,6 +274,10 @@ function onpremBucketsCard() {
     createBtn.disabled = true;
     const res = await createBucketDialog();
     createBtn.disabled = false;
+    if (res.budgetMissing) {
+      askForDefaultBudget();
+      return;
+    }
     if (res.error) {
       if (res.error.status !== 401) toast.error(res.error.message);
       return;

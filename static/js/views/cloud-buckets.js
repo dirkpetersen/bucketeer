@@ -4,6 +4,7 @@ import { icon } from "../icons.js";
 import { cloudBucketOptions, cloudShares, deleteCloudBucket, listCloudBuckets, listCloudDeleteJobs, retryCloudDeleteJob, setCloudBucketBudget, setCloudBucketQuota } from "../api.js";
 import { formatBytes } from "../format.js";
 import { toast } from "../components/toast.js";
+import { askForDefaultBudget } from "../budget.js";
 import { deleteBucketDialog, deleteJobBlock } from "../components/bucket-delete.js";
 import { cloudBucketDialog } from "../components/cloud-bucket-dialog.js";
 import { budgetDialog } from "../components/budget-dialog.js";
@@ -207,6 +208,10 @@ export function cloudBucketsCard() {
     createBtn.disabled = true;
     const res = await cloudBucketDialog();
     createBtn.disabled = false;
+    if (res.budgetMissing) {
+      askForDefaultBudget();
+      return;
+    }
     if (res.error) {
       if (res.error.status !== 401) toast.error(res.error.message);
       return;
