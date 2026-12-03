@@ -108,6 +108,6 @@ export function renderDashboard({ me, appName, onLogout, page = "home" }) {
     h("a", { class: "skip-link", href: "#main", text: "Skip to content" }),
     header, page === "admin" && me.isAdmin ? renderAdmin() : page === "profile" ? renderProfile({ me })
       : page === "activity" ? renderActivity() : home(),
-    h("footer", { class: "foot", text: `${appName} · signed in as ${me.username}` }));
+    h("footer", { class: "foot", text: `${appName} · signed in as ${me.username}${me.version ? ` · version ${me.version}` : ""}` }));
   return shell;
 }

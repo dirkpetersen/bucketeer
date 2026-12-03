@@ -65,6 +65,25 @@ def test_old_or_odd_versions_are_never_kept(settings):
     assert c.head("/").status_code == 200
 
 
+def test_git_commit_reads_loose_and_packed_refs(tmp_path):
+    from bucketeer.main import git_commit
+
+    sha = "0123456789abcdef0123456789abcdef01234567"
+    assert git_commit(tmp_path) is None  # no .git at all
+    git = tmp_path / ".git"
+    (git / "refs" / "heads").mkdir(parents=True)
+    (git / "HEAD").write_text("ref: refs/heads/main\n")
+    assert git_commit(tmp_path) is None  # branch without a commit
+    (git / "packed-refs").write_text(f"# pack-refs with: peeled\n{sha} refs/heads/main\n")
+    assert git_commit(tmp_path) == sha[:12]
+    (git / "refs" / "heads" / "main").write_text("f" * 40 + "\n")
+    assert git_commit(tmp_path) == "f" * 12  # a loose ref wins over packed-refs
+    (git / "HEAD").write_text(sha + "\n")  # detached HEAD
+    assert git_commit(tmp_path) == sha[:12]
+    (git / "HEAD").write_text("garbage\n")
+    assert git_commit(tmp_path) is None
+
+
 def test_version_changes_when_a_file_changes(tmp_path):
     from bucketeer.main import compute_static_version, versioned_page
 

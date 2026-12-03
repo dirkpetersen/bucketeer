@@ -91,6 +91,38 @@ _ASSET_REF = re.compile(r'\b(href|src)="(css|js|img|fonts)/')
 _VERSION_RE = re.compile(r"[0-9a-f]{12}")
 
 
+REPO_DIR = STATIC_DIR.parent
+_SHA_RE = re.compile(r"[0-9a-f]{40}")
+
+
+def git_commit(repo: Path = REPO_DIR) -> str | None:
+    """The deployed commit (12 hex characters) read from .git, or None.
+
+    appmotel deploys with git, so the checkout's HEAD is the running version. Read once at
+    start-up (an update restarts the app); no git binary, no subprocess.
+    """
+    try:
+        git = repo / ".git"
+        head = (git / "HEAD").read_text("utf-8").strip()
+        if head.startswith("ref: "):
+            ref = head[5:].strip()
+            loose = git / ref
+            if loose.is_file():
+                head = loose.read_text("utf-8").strip()
+            else:
+                head = ""
+                packed = git / "packed-refs"
+                if packed.is_file():
+                    for line in packed.read_text("utf-8").splitlines():
+                        parts = line.split()
+                        if len(parts) == 2 and parts[1] == ref:
+                            head = parts[0]
+                            break
+        return head[:12] if _SHA_RE.fullmatch(head) else None
+    except OSError:
+        return None
+
+
 def compute_static_version(root: Path = STATIC_DIR) -> str:
     digest = hashlib.sha256()
     for path in sorted(root.rglob("*")):
@@ -259,6 +291,7 @@ def create_app(
     # Always False here. Only mock/demo.py flips it on the finished app object;
     # no setting or environment variable can (tests/test_demo.py).
     app.state.demo = False
+    app.state.commit = git_commit()
 
     demo_router = APIRouter()
 

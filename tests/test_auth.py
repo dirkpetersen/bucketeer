@@ -451,7 +451,7 @@ def test_me_returns_session_user_or_401(env):
         "email": "bob@example.org", "isAdmin": True, "advancedMode": False,
         "budgetMissing": True, "docsUrl": "https://dirkpetersen.github.io/bucketeer/",
         "location": "onprem", "locationChoice": None, "defaultLocation": "onprem",
-        "cloudAvailable": False,
+        "cloudAvailable": False, "version": env.client.app.state.commit,
     }
 
 

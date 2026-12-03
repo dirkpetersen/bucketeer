@@ -406,4 +406,5 @@ def me(request: Request, response: Response, user: Annotated[SessionUser, Depend
     return {**user.public(), "advancedMode": profile["advanced_mode"],
             **location_view(request.app, profile, user.is_admin),
             "budgetMissing": not profile["default_budget_number"],
-            "docsUrl": request.app.state.settings.docs_url or None}
+            "docsUrl": request.app.state.settings.docs_url or None,
+            "version": getattr(request.app.state, "commit", None)}
